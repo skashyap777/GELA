@@ -77,7 +77,9 @@ export function PostCard({ post, currentUserId, isSuperAdmin }: PostCardProps) {
       }
       
       // Create shareable link
-      const shareUrl = `${window.location.origin}?adda=${post._id}`;
+      const shareLink = new URL(import.meta.env.BASE_URL, window.location.origin);
+      shareLink.searchParams.set("adda", post._id);
+      const shareUrl = shareLink.href;
       const shareText = `Join this adda at ${post.location}!\n\n"${post.content}"\n\n${shareUrl}`;
       
       // Try native sharing first, fallback to clipboard

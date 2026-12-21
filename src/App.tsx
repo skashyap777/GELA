@@ -1,12 +1,10 @@
 import { useState, useEffect } from "react";
 import { SplashScreen } from "./components/SplashScreen";
 import { AuthFlow } from "./components/AuthFlow";
-import { Dashboard } from "./components/Dashboard";
+import { AddaDashboard } from "./components/AddaDashboard";
 import { Toaster } from "sonner";
 import { Id } from "../convex/_generated/dataModel";
 import { ThemeProvider } from "./components/ThemeProvider";
-import { UserProfileProvider } from "./contexts/UserProfileContext";
-import { registerServiceWorker } from "./utils/pwa";
 
 type AppState = "splash" | "auth" | "dashboard";
 
@@ -31,11 +29,6 @@ export default function App() {
         localStorage.removeItem("gela_user");
       }
     }
-  }, []);
-
-  // Register service worker for PWA functionality
-  useEffect(() => {
-    registerServiceWorker();
   }, []);
 
   const handleLogin = (userData: { userId: Id<"users">; username: string; displayName: string; avatar: string }) => {
@@ -65,12 +58,11 @@ export default function App() {
         )}
 
         {appState === "dashboard" && currentUser && (
-          <UserProfileProvider userId={currentUser.userId}>
-            <Dashboard
-              user={currentUser}
-              onLogout={handleLogout}
-            />
-          </UserProfileProvider>
+          <AddaDashboard
+            user={currentUser}
+            onProfileUpdate={handleLogin}
+            onLogout={handleLogout}
+          />
         )}
 
         <Toaster

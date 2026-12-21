@@ -32,3 +32,8 @@ npm install
 Then run:
 
 npm run dev
+## Publishing GELA
+
+GitHub Actions builds the React app and publishes it to GitHub Pages when changes reach `main`. Check the Pages workflow in the repository's Actions tab, where you can also run it manually.
+
+The workflow connects the frontend to the existing Convex deployment. To target a different deployment, set the public `VITE_CONVEX_URL` repository variable. Convex backend changes use the Convex deployment workflow separately.
