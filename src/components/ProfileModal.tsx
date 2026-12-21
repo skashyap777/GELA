@@ -1,3 +1,4 @@
+import { sessionStorageKey } from "../lib/session";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useMutation } from "convex/react";
@@ -62,7 +63,7 @@ export function ProfileModal({ isOpen, onClose, user, onUpdate }: ProfileModalPr
     try {
       await deleteAccount({ userId: user.userId });
       toast.success("Account deleted successfully");
-      localStorage.removeItem("gela_user");
+      localStorage.removeItem(sessionStorageKey);
       window.location.reload();
     } catch (error) {
       toast.error("Failed to delete account");

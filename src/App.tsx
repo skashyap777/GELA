@@ -1,3 +1,4 @@
+import { sessionStorageKey } from "./lib/session";
 import { useState, useEffect } from "react";
 import { SplashScreen } from "./components/SplashScreen";
 import { AuthFlow } from "./components/AuthFlow";
@@ -19,27 +20,28 @@ export default function App() {
 
   // Check for stored user on app load
   useEffect(() => {
-    const storedUser = localStorage.getItem("gela_user");
+    localStorage.removeItem("gela_user");
+    const storedUser = localStorage.getItem(sessionStorageKey);
     if (storedUser) {
       try {
         const userData = JSON.parse(storedUser);
         setCurrentUser(userData);
         setAppState("dashboard");
       } catch (error) {
-        localStorage.removeItem("gela_user");
+        localStorage.removeItem(sessionStorageKey);
       }
     }
   }, []);
 
   const handleLogin = (userData: { userId: Id<"users">; username: string; displayName: string; avatar: string }) => {
     setCurrentUser(userData);
-    localStorage.setItem("gela_user", JSON.stringify(userData));
+    localStorage.setItem(sessionStorageKey, JSON.stringify(userData));
     setAppState("dashboard");
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
-    localStorage.removeItem("gela_user");
+    localStorage.removeItem(sessionStorageKey);
     setAppState("splash");
   };
 
