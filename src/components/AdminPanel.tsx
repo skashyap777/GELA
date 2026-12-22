@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { toast } from "sonner";
+import { ChevronRight, Plus } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { button, field, formatTime, message, panel, primary, quiet } from "../lib/adda";
@@ -73,29 +74,31 @@ function AdminWorkspace({ now, onCreateAdda, onViewAdda }: {
   }
 
   return (
-    <section className="godhuli-enter space-y-4" aria-labelledby="admin-title">
-      <h1 id="admin-title" className="text-3xl font-extrabold">Admin</h1>
-      <div role="group" aria-label="Admin sections" className="godhuli-segments">
+    <section className="godhuli-enter godhuli-staff" aria-labelledby="admin-title">
+      <h1 id="admin-title" className="godhuli-page-title">Admin</h1>
+      <div role="group" aria-label="Admin sections" className="godhuli-segments godhuli-staff-tabs">
         {tabs.map((item) => <button key={item} aria-pressed={item === tab} onClick={() => setTab(item)}>{item}</button>)}
       </div>
 
       {tab === "Members" && <>
-        <div className={`${panel} space-y-3`}>
+        <div className="godhuli-staff-section">
           <div>
             <label className="block">Find a member by display name
               <input className={field} type="search" maxLength={48} value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} />
             </label>
           </div>
-          <ul className="divide-y divide-stone-200">
-            {members.results.map((person) => <li key={person.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <Avatar id={person.avatar} name={person.displayName} className="size-9 text-xs" />
-                <div className="min-w-0">
-                  <p className="break-words font-semibold">{person.displayName}</p>
-                  <p className="godhuli-muted break-words text-sm">{person.deleting ? "Deleting" : person.suspended ? "Suspended" : "Active"}</p>
-                </div>
-              </div>
-              <button className={quiet} onClick={() => showMember(person.id)}>View profile</button>
+          <ul className="godhuli-staff-list">
+            {members.results.map((person) => <li key={person.id}>
+              <button type="button" className="godhuli-staff-row" onClick={() => showMember(person.id)}>
+                <span className="flex min-w-0 items-center gap-2">
+                  <Avatar id={person.avatar} name={person.displayName} className="size-9 text-xs" />
+                  <span className="min-w-0">
+                    <span className="block break-words font-semibold">{person.displayName}</span>
+                    <span className="godhuli-staff-state">{person.deleting ? "Deleting" : person.suspended ? "Suspended" : "Active"}</span>
+                  </span>
+                </span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
             </li>)}
           </ul>
           <ListState status={members.status} count={members.results.length} load={() => members.loadMore(20)} empty="No members found." />
@@ -103,8 +106,11 @@ function AdminWorkspace({ now, onCreateAdda, onViewAdda }: {
         <MemberInvites />
       </>}
 
-      {tab === "Addas" && <div className={`${panel} space-y-3`}>
-        <button className={primary} onClick={onCreateAdda}>Publish as Godhuli Team</button>
+      {tab === "Addas" && <div className="godhuli-staff-section">
+        <div className="godhuli-section-heading">
+          <h2 className="godhuli-staff-heading">Manage Addas</h2>
+          <button className={primary} onClick={onCreateAdda}><Plus size={16} aria-hidden="true" />Publish as Godhuli Team</button>
+        </div>
         <div className="grid items-end gap-2 sm:grid-cols-[1fr_auto]">
           <label className="min-w-0">Find an Adda by description
             <input className={field} type="search" maxLength={120} value={addaSearch} onChange={(event) => setAddaSearch(event.target.value)} />
@@ -116,13 +122,16 @@ function AdminWorkspace({ now, onCreateAdda, onViewAdda }: {
             </select>
           </label>
         </div>
-        <ul className="divide-y divide-stone-200">
-          {addas.results.map((post) => <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={post.id}>
-            <div className="min-w-0 flex-1 basis-48">
-              <p className="font-semibold">{post.activity ?? "Adda"} · {post.location ?? "Guwahati"}</p>
-              <p className="godhuli-muted truncate text-sm">{post.content || "No description"} · {post.deleting ? "Deleting" : post.status === "removed" ? "Hidden" : post.status}</p>
-            </div>
-            <button className={quiet} onClick={() => showAdda(post.id)}>View Adda</button>
+        <ul className="godhuli-staff-list">
+          {addas.results.map((post) => <li key={post.id}>
+            <button type="button" className="godhuli-staff-row" onClick={() => showAdda(post.id)}>
+              <span className="min-w-0">
+                <span className="block break-words font-semibold">{post.activity ?? "Adda"} · {post.location ?? "Guwahati"}</span>
+                <span className="block truncate text-sm godhuli-muted">{post.content || "No description"}</span>
+                <span className="godhuli-staff-state">{post.deleting ? "Deleting" : post.status === "removed" ? "Hidden" : post.status}</span>
+              </span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
           </li>)}
         </ul>
         <ListState status={addas.status} count={addas.results.length} load={() => addas.loadMore(20)} empty="No Addas found." />
@@ -130,10 +139,11 @@ function AdminWorkspace({ now, onCreateAdda, onViewAdda }: {
 
       {tab === "Reports & Feedback" && <SuperAdminPanel now={now} admin onOpenAdda={showAdda} onOpenMember={showMember} />}
 
-      {tab === "Activity Log" && <div className={`${panel} space-y-3`}>
-        <ul className="divide-y divide-stone-200">
-          {events.results.map((event) => <li className="space-y-1 break-words py-2 text-sm" key={event._id}>
-            <p className="font-semibold">{event.action.replace(/_/g, " ")} · {date(event._creationTime)}</p>
+      {tab === "Activity Log" && <div className="godhuli-staff-section">
+        <ul className="godhuli-staff-list">
+          {events.results.map((event) => <li className="godhuli-staff-entry" key={event._id}>
+            <p className="font-semibold">{event.action.replace(/_/g, " ")}</p>
+            <p className="godhuli-muted text-xs">{date(event._creationTime)}</p>
             <p className="godhuli-muted">{event.actorName}{event.targetLabel && ` · ${event.targetLabel}`}</p>
             {event.reason && <p>{event.reason}</p>}
           </li>)}
@@ -151,7 +161,7 @@ function AdminWorkspace({ now, onCreateAdda, onViewAdda }: {
               <p className="godhuli-muted text-sm">Joined {date(memberDetail.joinedAt)}</p>
             </div>
           </div>
-          {!memberDetail.protected && !memberDetail.deleting && <div className="godhuli-actions">
+          {!memberDetail.protected && !memberDetail.deleting && <div className="godhuli-actions godhuli-staff-actions">
             <button className={button} onClick={() => setTarget({ type: "member", id: memberDetail.id, label: memberDetail.displayName, operation: memberDetail.suspended ? "reinstate" : "suspend" })}>
               {memberDetail.suspended ? "Reinstate" : "Suspend"}
             </button>
@@ -178,7 +188,7 @@ function AdminWorkspace({ now, onCreateAdda, onViewAdda }: {
           <p className="godhuli-muted text-sm">{addaDetail.attendees} going{addaDetail.capacity ? ` / ${addaDetail.capacity} spots` : ""}{addaDetail.cost === undefined ? "" : addaDetail.cost === 0 ? " · Free" : ` · ₹${addaDetail.cost}`}</p>
           <p className="whitespace-pre-wrap break-words">{addaDetail.content}</p>
           {addaDetail.reports.map((report) => <p className="break-words text-sm" key={report.id}>{report.category} · {report.details} {report.reviewedAt && "(reviewed)"}</p>)}
-          {!addaDetail.deleting && <div className="godhuli-actions">
+          {!addaDetail.deleting && <div className="godhuli-actions godhuli-staff-actions">
             {addaDetail.status !== "removed" && <button className={quiet} onClick={() => onViewAdda(adda)}>Open Adda</button>}
             {(addaDetail.status !== "removed" || addaDetail.canRestore) && <button className={button} onClick={() => setTarget({
               type: "adda", id: adda, label: addaDetail.activity ?? "Adda", operation: addaDetail.canRestore ? "restore" : "hide",
@@ -236,7 +246,7 @@ function AdminConfirmation({ target, onClose }: { target: Target; onClose: () =>
           inputMode="numeric" autoComplete="one-time-code" minLength={6} maxLength={6} pattern="[0-9]{6}" required />
       </label>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-      <div className="godhuli-actions">
+      <div className="godhuli-actions godhuli-staff-actions">
         <button className={quiet} type="button" disabled={busy} onClick={onClose}>Go back</button>
         <button type="submit" className={permanent ? "godhuli-button godhuli-danger" : primary} disabled={busy || !reason.trim() || (permanent && (confirmation !== "DELETE" || otp.length !== 6))}>
           {busy ? "Saving…" : label}
@@ -254,8 +264,8 @@ function MemberInvites() {
   const [issued, setIssued] = useState<{ username: string; code: string; expiresAt: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
-  return <div className={`${panel} space-y-3`}>
-    <h2 className="text-xl font-bold">Invite a member</h2>
+  return <div className="godhuli-staff-section">
+    <h2 className="godhuli-staff-heading">Invite a member</h2>
     <form className="grid items-end gap-2 sm:grid-cols-[1fr_auto]" onSubmit={async (event) => {
       event.preventDefault();
       setBusy(true);

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import { ArrowLeft, Eye, EyeOff, MapPin } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { button, field, panel, primary } from "../lib/adda";
 
 export function AuthFlow({ onBack }: { onBack: () => void }) {
@@ -19,8 +19,8 @@ export function AuthFlow({ onBack }: { onBack: () => void }) {
       <button className={`${button} mb-4`} type="button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Back to Addas</button>
       <div className={`${panel} space-y-5`}>
         <div className="space-y-3">
-          <span className="godhuli-mark"><MapPin size={21} aria-hidden="true" /></span>
-          <h1 className="text-3xl font-extrabold">{flow === "signIn" ? "Sign in to Godhuli" : flow === "recover" ? "Recover your account" : "Create a Godhuli account"}</h1>
+          <img className="godhuli-mark" src={`${import.meta.env.BASE_URL}godhuli-mark.png`} alt="" width={42} height={42} />
+          <h1 className="godhuli-page-title">{flow === "signIn" ? "Sign in to Godhuli" : flow === "recover" ? "Recover your account" : "Create a Godhuli account"}</h1>
         </div>
         <form key={flow} className="space-y-4" onSubmit={async (event) => {
           event.preventDefault();

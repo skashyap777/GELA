@@ -34,7 +34,7 @@ export function ProfileModal({ user, setup = false, onClose, onDeleted, onSaved 
       <div className="godhuli-profile-banner flex flex-wrap items-center gap-3">
         <Avatar id={avatar} name={displayName} className="size-16 text-xl" />
         <div className="min-w-0">
-          <h1 id="profile-title" className="break-words text-2xl font-extrabold">{setup ? "Set up your profile" : displayName.trim() || "Your profile"}</h1>
+          <h1 id="profile-title" className="godhuli-page-title break-words">{setup ? "Set up your profile" : displayName.trim() || "Your profile"}</h1>
           {setup && <p className="godhuli-muted text-sm">Choose the name and avatar other members will see.</p>}
         </div>
       </div>

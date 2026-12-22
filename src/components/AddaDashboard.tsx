@@ -216,7 +216,7 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
         </div>
       </header>
       <nav className="godhuli-mobile-nav" aria-label="Mobile navigation">{navigation}</nav>
-      <main className="godhuli-shell relative mx-auto max-w-5xl space-y-5 px-4 pt-4 sm:px-6 sm:pt-8">
+      <main className={`godhuli-shell${current("discover") ? " godhuli-shell-discover" : ""}`}>
 
       {draft && user ? <PostComposer key={draft.mode === "new" ? "new" : draft.mode + draft.adda._id} draft={draft} userId={user.userId}
         onClose={() => setDraft(null)} onSaved={(id) => { setDraft(null); onOpen(id); }} />
@@ -257,12 +257,14 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
             onHost={(locality, activity, start, content) => setDraft({ mode: "new", locality, activity, start, content })} />
           : <section className="godhuli-enter godhuli-discover" aria-labelledby="discover-title">
             <div className="godhuli-discover-controls">
-              <div className="godhuli-section-heading">
-                <h1 id="discover-title" className="godhuli-page-title">Discover</h1>
-                {filterButton}
+              <div className="godhuli-discover-controls-inner">
+                <div className="godhuli-section-heading">
+                  <h1 id="discover-title" className="godhuli-page-title">Discover</h1>
+                  {filterButton}
+                </div>
+                <LifecycleTabs label="Discover status" view={discoverView} onChange={setDiscoverView} />
+                {filterSummary}
               </div>
-              <LifecycleTabs label="Discover status" view={discoverView} onChange={setDiscoverView} />
-              {filterSummary}
             </div>
             {feed.status === "LoadingFirstPage" && <p role="status">Loading Addas…</p>}
             {feed.status === "Exhausted" && !feed.results.length &&

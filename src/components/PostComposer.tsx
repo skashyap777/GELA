@@ -92,7 +92,7 @@ export function PostComposer({ draft, userId, onClose, onSaved }: { draft: Draft
 
   return (
     <section className={panel} aria-labelledby="composer-title">
-      <h2 id="composer-title" className="mb-4 text-xl font-semibold">{draft.mode === "edit" ? "Edit Adda" : draft.mode === "repeat" ? "Host again" : "Host an Adda"}</h2>
+      <h1 id="composer-title" className="godhuli-page-title mb-4">{draft.mode === "edit" ? "Edit Adda" : draft.mode === "repeat" ? "Host again" : "Host an Adda"}</h1>
       {draft.mode === "repeat" && <p className="godhuli-muted mb-4">This meetup keeps the same game scorebook. Set a new time and meeting spot.</p>}
       <form className="space-y-4" onSubmit={(event) => {
         event.preventDefault();
