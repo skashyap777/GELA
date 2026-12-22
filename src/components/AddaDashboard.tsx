@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { toast } from "sonner";
-import { ArrowLeft, CalendarDays, Compass, MapPin, Menu, MessageSquare, Moon, Plus, Radar, Shield, SlidersHorizontal, UserRound } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronRight, Compass, MapPin, Menu, MessageSquare, Moon, Plus, Radar, Shield, SlidersHorizontal, UserRound } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import { activities, addaViews, discoveryWindow, localities, type AddaView } from "../../shared/adda";
-import { button, field, message, panel, primary, quiet } from "../lib/adda";
+import { addaUrl, button, field, formatTime, message, panel, primary, quiet } from "../lib/adda";
 import type { Adda, Member } from "../lib/adda";
 import { NotificationBell } from "./NotificationBell";
 import { PostCard } from "./PostCard";
@@ -17,7 +17,7 @@ import { AdminPanel } from "./AdminPanel";
 import { FeedbackForm } from "./FeedbackForm";
 import { AvailabilityForm } from "./AvailabilityForm";
 import { localityDistance } from "../lib/localityDistance";
-import { journalPhotoUrl } from "../lib/addaPhotos";
+import { addaPhoto, journalPhotoUrl } from "../lib/addaPhotos";
 import { GodhuliDialog } from "./GodhuliDialog";
 
 type Section = "discover" | "mine" | "profile" | "feedback" | "admin" | "moderate" | "availability";
@@ -193,9 +193,15 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
     <>
       <header className="godhuli-header sticky top-0 z-30">
         <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
-          <button className="godhuli-brand" aria-label="Godhuli home" onClick={() => goTo("discover")}><span className="godhuli-mark"><MapPin size={21} aria-hidden="true" /></span>Godhuli</button>
+          <button className="godhuli-brand" aria-label="Godhuli home" onClick={() => goTo("discover")}>
+            <img className="godhuli-mark" src={`${import.meta.env.BASE_URL}godhuli-mark.png`} alt="" width={42} height={42} />
+            Godhuli
+          </button>
           <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">{navigation}</nav>
           <div className="flex items-center gap-1">
+            {current("discover") && <button className="godhuli-tonight" aria-label="I’m free tonight" onClick={() => membersOnly("availability")}>
+              <Moon size={15} aria-hidden="true" /><span>Tonight</span>
+            </button>}
             {user && <NotificationBell onOpen={(id) => { setMenuOpen(false); setDraft(null); onOpen(id); }} />}
             <button type="button" aria-label="Open options" aria-haspopup="dialog"
               className="godhuli-icon-button" onClick={() => setMenuOpen(true)}><Menu size={21} aria-hidden="true" /></button>
@@ -249,20 +255,10 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
           : section === "moderate" && user?.isModerator ? <SuperAdminPanel now={now} />
           : section === "availability" && user ? <AvailabilityForm now={now}
             onHost={(locality, activity, start, content) => setDraft({ mode: "new", locality, activity, start, content })} />
-          : <section className="godhuli-enter space-y-5" aria-labelledby="discover-title">
-            <div className="godhuli-hero">
-              <img src={journalPhotoUrl("hero")} alt="" className="godhuli-hero-photo" fetchPriority="high" />
-              <div className="godhuli-hero-copy">
-                <div>
-                  <p className="godhuli-local-label"><MapPin size={14} aria-hidden="true" />Guwahati</p>
-                  <h1 id="discover-title">Aji kot adda?</h1>
-                </div>
-                <button className="godhuli-button godhuli-hero-cta" onClick={() => membersOnly("availability")}><Moon size={16} aria-hidden="true" />I’m free tonight</button>
-              </div>
-            </div>
+          : <section className="godhuli-enter godhuli-discover" aria-labelledby="discover-title">
             <div className="godhuli-discover-controls">
               <div className="godhuli-section-heading">
-                <h2 className="godhuli-page-title">Discover</h2>
+                <h1 id="discover-title" className="godhuli-page-title">Discover</h1>
                 {filterButton}
               </div>
               <LifecycleTabs label="Discover status" view={discoverView} onChange={setDiscoverView} />
@@ -275,9 +271,31 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
                 {filterCount > 0 ? <button className={quiet} onClick={resetFilters}>Clear filters</button>
                   : discoverView === "upcoming" && <button className={quiet} onClick={hostAdda}>Host an Adda</button>}
               </div>}
-            <div className="godhuli-feed-grid">
-              {feed.results.map((post) => card(post))}
-            </div>
+            {feed.results.length > 0 && <ul className="godhuli-discover-list">
+              {feed.results.map((post) => {
+                const distance = coordinates && localityDistance(coordinates, post.location);
+                const cost = post.cost === null ? "Ask host for cost" : post.cost === 0 ? "Free" : `₹${post.cost}`;
+                const availability = post.status === "cancelled" ? "Cancelled" : post.status === "completed" ? "Completed"
+                  : !post.signupsOpen ? "Signups closed" : post.spotsLeft === null ? null
+                    : post.spotsLeft === 0 ? "Waitlist open" : `${post.spotsLeft} ${post.spotsLeft === 1 ? "spot" : "spots"} left`;
+                return <li key={post._id}>
+                  <a className="godhuli-discover-row" href={addaUrl(post._id).href} onClick={(event) => {
+                    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    onOpen(post._id);
+                  }}>
+                    <div className="godhuli-discover-row-copy">
+                      <h2>{post.activity}</h2>
+                      <p><MapPin size={14} aria-hidden="true" /><span>{post.location}{distance !== undefined ? ` · ${distance} km` : ""}</span></p>
+                      <p><CalendarDays size={14} aria-hidden="true" /><span>{formatTime(post.scheduledTime)}</span></p>
+                      <p className="godhuli-discover-row-meta">{cost}{availability && ` · ${availability}`}</p>
+                    </div>
+                    <img src={journalPhotoUrl(addaPhoto(post))} alt="" width={80} height={80} loading="lazy" decoding="async" />
+                    <ChevronRight className="godhuli-discover-chevron" size={17} aria-hidden="true" />
+                  </a>
+                </li>;
+              })}
+            </ul>}
             {feed.status === "CanLoadMore" && <button className={button} onClick={() => feed.loadMore(16)}>Load more</button>}
             {feed.status === "LoadingMore" && <p role="status">Loading more…</p>}
           </section>}
