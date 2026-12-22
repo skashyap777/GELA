@@ -144,7 +144,19 @@ body {
 .godhuli-browse-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .godhuli-browse-controls .godhuli-view-tabs { flex: 1 1 auto; min-width: 0; }
 .godhuli-discover { width: 100%; max-width: 46rem; margin-inline: auto; }
-.godhuli-discover-controls { display: grid; gap: .15rem; }
+.godhuli-discover-controls { position: relative; isolation: isolate; display: grid; gap: .15rem; }
+.godhuli-discover-controls::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: min(100%, 5.75rem);
+  border-radius: .65rem .65rem 0 0;
+  background: url("/journal/hero.jpg") center 47% / cover;
+  opacity: .14;
+  mask-image: linear-gradient(to bottom, #000 8%, #000 40%, transparent);
+  pointer-events: none;
+}
 .godhuli-discover .godhuli-view-tabs button { flex: 1; }
 .godhuli-discover-list { list-style: none; padding: 0; margin: 0 0 .7rem; }
 .godhuli-discover-list > li { border-bottom: 1px solid var(--edge); }
