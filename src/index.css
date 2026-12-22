@@ -102,8 +102,47 @@ body {
 .godhuli-quiet { background: transparent; color: var(--accent); }
 .godhuli-quiet:hover { background: #ebe9dd; }
 .godhuli-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .5rem; }
-.godhuli-templates .godhuli-button { background: transparent; border-color: var(--edge); border-radius: 1.5rem; }
-.godhuli-templates .godhuli-button[aria-pressed="true"] { background: #e5ecdf; border-color: var(--accent); }
+.godhuli-composer { width: min(100%, 38rem); margin-inline: auto; }
+.godhuli-composer-heading { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding-bottom: .75rem; }
+.godhuli-composer-heading img { flex: none; border-radius: .6rem; object-fit: cover; }
+.godhuli-composer-form, .godhuli-composer-section { display: grid; gap: .65rem; min-width: 0; }
+.godhuli-composer-form { gap: 1.05rem; }
+.godhuli-composer-section { padding: .5rem 0 0; border-top: 1px solid var(--edge); }
+.godhuli-composer-section legend { padding-inline-end: .55rem; color: var(--ink); font-size: .95rem; font-weight: 800; }
+.godhuli-composer-section legend span { margin-inline-start: .25rem; color: var(--muted); font-size: .7rem; font-weight: 650; }
+.godhuli-composer-section label { display: block; min-width: 0; font-size: .84rem; }
+.godhuli-composer-section .godhuli-field { background: var(--surface); }
+.godhuli-composer-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; align-items: start; }
+.godhuli-composer-durations { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .2rem; border-bottom: 1px solid var(--edge); }
+.godhuli-composer-durations button {
+  min-width: 0; min-height: 44px; border-bottom: 2px solid transparent; color: var(--muted);
+  font-size: .83rem; font-weight: 650; text-align: center;
+}
+.godhuli-composer-durations button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 800; }
+.godhuli-composer-durations button:focus-visible { outline-offset: -2px; }
+.godhuli-composer-time { display: flex; align-items: baseline; gap: .4rem; color: var(--accent); font-size: .83rem; font-weight: 650; }
+.godhuli-composer-time svg { flex: none; align-self: center; }
+.godhuli-composer-disclosure summary {
+  display: flex; align-items: center; justify-content: space-between; gap: .4rem; width: fit-content;
+  min-height: 44px; color: var(--accent); font-size: .83rem; font-weight: 750; cursor: pointer;
+}
+.godhuli-composer-disclosure summary::-webkit-details-marker { display: none; }
+.godhuli-composer-disclosure[open] summary svg { transform: rotate(180deg); }
+.godhuli-composer-ideas { display: flex; flex-wrap: wrap; gap: .2rem; }
+.godhuli-composer-section .godhuli-composer-check { display: flex; align-items: center; gap: .35rem; min-height: 40px; }
+.godhuli-composer-check input { flex: none; }
+.godhuli-composer-checks { display: grid; gap: .15rem; }
+.godhuli-composer-submit { display: grid; gap: .35rem; background: var(--canvas); }
+.godhuli-composer-preview-photo { display: block; width: 100%; max-height: 7rem; aspect-ratio: 3 / 1; object-fit: cover; border-radius: .55rem; }
+@media (max-width: 799px) {
+  .godhuli-composer-submit {
+    position: sticky; z-index: 2; bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom));
+    padding-block: .55rem; border-top: 1px solid var(--edge);
+  }
+}
+@media (min-width: 800px) {
+  .godhuli-composer-submit { justify-items: start; }
+}
 .godhuli-post-footer {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .25rem .5rem;
   border-top: 1px solid var(--edge); padding-top: .5rem;
