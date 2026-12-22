@@ -282,7 +282,6 @@ body {
 .godhuli-action-list > button:hover { background: #e9dfcf; }
 .godhuli-action-list > button > span { display: block; color: var(--muted); font-size: .8rem; font-weight: 500; }
 .godhuli-action-list .godhuli-action-danger { background: #f8e6e0; color: #9a2e25; }
-.godhuli-settings-disclosure > summary { cursor: pointer; padding-block: .35rem; }
 .godhuli-section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .35rem .75rem; }
 .godhuli-filter-count, .godhuli-unread { display: inline-grid; place-items: center; min-width: 1.15rem; padding-inline: .2rem; border-radius: 1rem; background: var(--accent); color: #fff; font-size: .7rem; font-weight: 700; }
 .godhuli-filter-count, .godhuli-unread { position: absolute; inset: .15rem .1rem auto auto; border: 1px solid var(--surface); }
@@ -314,7 +313,35 @@ body {
 .godhuli-staff-menu .godhuli-staff-actions { margin-top: .25rem; }
 .godhuli-card-intro { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: .75rem; }
 .godhuli-card-photo { width: 100%; aspect-ratio: 3 / 1; border-radius: .65rem; background-color: #e4d4bb; object-fit: cover; }
-.godhuli-profile-banner { padding-block: .15rem .6rem; border-bottom: 1px solid var(--edge); }
+.godhuli-profile-page { display: grid; gap: .8rem; width: min(100%, 35rem); margin-inline: auto; }
+.godhuli-profile-banner { display: flex; align-items: center; gap: .85rem; min-width: 0; padding-block: .2rem .65rem; border-bottom: 1px solid var(--edge); }
+.godhuli-profile-avatar { position: relative; display: grid; flex: none; place-items: center; width: 4.5rem; height: 4.5rem; }
+.godhuli-profile-avatar .godhuli-avatar { animation: godhuli-avatar-arrive .44s cubic-bezier(.2,.7,.3,1) both; }
+.godhuli-profile-avatar::after {
+  content: ""; position: absolute; inset: .15rem; border: 1px solid var(--accent); border-radius: 50%;
+  pointer-events: none; animation: godhuli-avatar-ripple .52s ease-out both;
+}
+@keyframes godhuli-avatar-arrive {
+  from { opacity: .65; transform: scale(.86) rotate(-8deg); }
+  60% { opacity: 1; transform: scale(1.06) rotate(3deg); }
+  to { opacity: 1; transform: scale(1) rotate(0); }
+}
+@keyframes godhuli-avatar-ripple {
+  from { opacity: .33; transform: scale(.86); }
+  to { opacity: 0; transform: scale(1.19); }
+}
+.godhuli-profile-toggle, .godhuli-profile-settings > summary {
+  display: flex; align-items: center; gap: .35rem; min-height: 44px; color: var(--accent); font-size: .83rem; font-weight: 750;
+}
+.godhuli-profile-toggle[aria-expanded="true"] svg, .godhuli-profile-settings[open] > summary svg { transform: rotate(180deg); }
+.godhuli-profile-social { display: grid; gap: .4rem; }
+.godhuli-profile-label { display: flex; align-items: center; gap: .35rem; }
+.godhuli-profile-label svg { color: var(--accent); }
+.godhuli-profile-label .godhuli-muted { margin-inline-start: auto; font-size: .75rem; font-weight: 500; }
+.godhuli-profile-social > :last-child { justify-self: start; }
+.godhuli-profile-settings { border-top: 1px solid var(--edge); }
+.godhuli-profile-settings > summary { justify-content: space-between; color: var(--ink); cursor: pointer; }
+.godhuli-profile-settings > summary::-webkit-details-marker { display: none; }
 .godhuli-scorebook { padding: .75rem; border: 1px solid var(--edge); border-radius: .65rem; }
 .godhuli-scorebook-mark { display: inline-grid; place-items: center; color: var(--accent); }
 .godhuli-game-round { height: 100%; padding: .75rem; border: 1px solid #ebe0ca; border-radius: .75rem; background: var(--surface); }
@@ -324,18 +351,20 @@ body {
 .godhuli-avatar { position: relative; overflow: hidden; background: #e5ecdf; color: var(--accent); }
 .godhuli-avatar-art { position: absolute; inset: 0; background-size: 400% 400%; background-repeat: no-repeat; }
 .godhuli-avatar-picker { container-type: inline-size; }
-.godhuli-avatar-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
-@container (min-width: 460px) {
+.godhuli-avatar-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .15rem; }
+@container (min-width: 370px) {
   .godhuli-avatar-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
 .godhuli-avatar-option {
-  position: relative; display: grid; justify-items: center; align-items: center; min-height: 52px;
-  border: 1px solid var(--edge); border-radius: .75rem; transition: background-color .16s, border-color .16s;
+  position: relative; display: grid; justify-items: center; align-items: center; min-height: 48px;
+  border-radius: .5rem; transition: background-color .16s;
 }
-.godhuli-avatar-option:hover, .godhuli-avatar-option[aria-pressed="true"] { border-color: var(--accent); background: #e5ecdf; color: var(--accent); }
+.godhuli-avatar-option:hover { background: var(--soft); }
+.godhuli-avatar-option:focus-visible { outline-offset: -2px; }
+.godhuli-avatar-option[aria-pressed="true"] .godhuli-avatar { box-shadow: 0 0 0 2px var(--canvas), 0 0 0 3px var(--accent); }
 .godhuli-avatar-check {
-  position: absolute; inset: .2rem .2rem auto auto; display: grid; place-items: center;
-  width: 1.05rem; height: 1.05rem; border: 1px solid var(--surface); border-radius: 50%; background: var(--accent); color: #fff;
+  position: absolute; top: .1rem; left: calc(50% + .5rem); display: grid; place-items: center;
+  width: .95rem; height: .95rem; border: 1px solid var(--canvas); border-radius: 50%; background: var(--accent); color: #fff;
 }
 .godhuli-dialog {
   position: fixed; inset: auto 0 0; margin: 0; width: 100%; max-width: none;
@@ -377,6 +406,8 @@ html:has(.godhuli-dialog[open]) { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .godhuli-enter, .godhuli-dialog[open] { animation: none; }
+  .godhuli-profile-avatar .godhuli-avatar { animation: none; }
+  .godhuli-profile-avatar::after { content: none; }
   .godhuli-app :is(.godhuli-button, .godhuli-field, .godhuli-avatar-option, .godhuli-view-tabs button) { transition: none; }
   .godhuli-button:active { transform: none; }
 }

@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation } from "convex/react";
+import { ChevronDown, Instagram } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import { Avatar, AvatarSelector } from "./AvatarSelector";
 import { InstagramChip } from "./InstagramChip";
-import { field, message, panel, primary, quiet } from "../lib/adda";
+import { field, message, primary, quiet } from "../lib/adda";
 import type { Member } from "../lib/adda";
 import { toast } from "sonner";
 import { normalizeInstagramHandle } from "../../shared/adda";
@@ -14,8 +15,12 @@ export function ProfileModal({ user, setup = false, onClose, onDeleted, onSaved 
 }) {
   const [displayName, setDisplayName] = useState(user.displayName);
   const [avatar, setAvatar] = useState(user.avatar);
+  const [choosingAvatar, setChoosingAvatar] = useState(setup);
+  const pickerId = useId();
   const [instagramHandle, setInstagramHandle] = useState(user.instagramHandle ?? "");
   const instagramPreview = normalizeInstagramHandle(instagramHandle);
+  const changed = displayName.trim() !== user.displayName || avatar !== user.avatar
+    || instagramPreview !== (user.instagramHandle ?? "");
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -30,13 +35,21 @@ export function ProfileModal({ user, setup = false, onClose, onDeleted, onSaved 
   }
 
   return (
-    <section className={`${panel} godhuli-section-stack`} aria-labelledby="profile-title">
-      <div className="godhuli-profile-banner flex flex-wrap items-center gap-3">
-        <Avatar id={avatar} name={displayName} className="size-16 text-xl" />
-        <div className="min-w-0">
-          <h1 id="profile-title" className="godhuli-page-title break-words">{setup ? "Set up your profile" : displayName.trim() || "Your profile"}</h1>
-          {setup && <p className="godhuli-muted text-sm">Choose the name and avatar other members will see.</p>}
+    <section className="godhuli-profile godhuli-section-stack" aria-labelledby="profile-title">
+      <div className="godhuli-profile-banner">
+        <div className="godhuli-profile-avatar" key={avatar}>
+          <Avatar id={avatar} name={displayName} className="size-16 text-xl" />
         </div>
+        <div className="min-w-0">
+          <h1 id="profile-title" className="godhuli-page-title break-words">{setup ? "Set up your profile" : displayName.trim() || "Profile"}</h1>
+          <button type="button" className="godhuli-profile-toggle" aria-expanded={choosingAvatar} aria-controls={pickerId}
+            onClick={() => setChoosingAvatar(!choosingAvatar)}>
+            {choosingAvatar ? "Hide avatars" : "Change avatar"}<ChevronDown size={15} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      <div id={pickerId} hidden={!choosingAvatar}>
+        {choosingAvatar && <AvatarSelector selectedAvatar={avatar} onSelect={setAvatar} name={displayName} />}
       </div>
       <form className="godhuli-section-stack" onSubmit={async (event) => {
         event.preventDefault();
@@ -50,28 +63,29 @@ export function ProfileModal({ user, setup = false, onClose, onDeleted, onSaved 
       }}>
         <label className="block">Display name<input className={field} required maxLength={48} value={displayName}
           autoComplete="nickname" placeholder="Name shown on Godhuli" onChange={(event) => setDisplayName(event.target.value)} /></label>
-        <AvatarSelector selectedAvatar={avatar} onSelect={setAvatar} name={displayName} />
-        {!setup && <div className="space-y-2">
-          <label className="block">Instagram username (optional)
+        {!setup && <div className="godhuli-profile-social">
+          <label className="block"><span className="godhuli-profile-label"><Instagram size={16} aria-hidden="true" />Instagram <span className="godhuli-muted">Optional</span></span>
             <input className={field} placeholder="@yourhandle" value={instagramHandle}
               onChange={(event) => setInstagramHandle(event.target.value)} maxLength={31}
-              autoCapitalize="none" spellCheck={false} aria-describedby="instagram-visibility" />
+              autoCapitalize="none" spellCheck={false} aria-invalid={instagramPreview === null}
+              aria-describedby={instagramPreview === null ? "instagram-visibility instagram-error" : "instagram-visibility"} />
           </label>
           <p id="instagram-visibility" className="text-sm text-slate-300">
-            Only share an account you own. The host and approved attendees of your Addas can see it. Clear the field to stop sharing.
+            Use your own handle. It’s visible to hosts and approved guests in your Addas. Clear it to stop sharing.
           </p>
           {instagramPreview && <InstagramChip handle={instagramPreview} preview />}
+          {instagramPreview === null && <p id="instagram-error" role="alert" className="text-sm text-rose-300">Use a handle like @your.handle.</p>}
         </div>}
-        {instagramPreview === null && <p role="alert" className="text-sm text-rose-300">Enter an Instagram username such as @your.handle.</p>}
         <div className="godhuli-actions">
-          <button className={primary} disabled={busy || instagramPreview === null}>{busy ? "Saving…" : setup ? "Finish setup" : "Save profile"}</button>
+          <button className={primary} disabled={busy || instagramPreview === null || (!setup && !changed)}>{busy ? "Saving…" : setup ? "Finish setup" : "Save profile"}</button>
           {setup && onClose && <button className={quiet} type="button" disabled={busy} onClick={onClose}>Sign out</button>}
         </div>
       </form>
-      {!setup && <div className="border-t border-white/10 pt-3">
+      {!setup && <details className="godhuli-profile-settings">
+        <summary>Account & security <ChevronDown size={16} aria-hidden="true" /></summary>
         <AccountSecurity admin={user.isAdmin} />
         <button className={`${quiet} text-rose-200`} type="button" disabled={busy} onClick={() => { setDeleteError(""); setConfirmDelete(true); }}>Delete account</button>
-      </div>}
+      </details>}
       {confirmDelete && <GodhuliDialog title="Delete your account?" onClose={() => setConfirmDelete(false)}>
         <p className="godhuli-muted">This permanently deletes your profile and removes the Addas you hosted.</p>
         {deleteError && <p role="alert" className="mt-2 text-sm text-rose-300">{deleteError}</p>}

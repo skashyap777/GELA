@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { toast } from "sonner";
-import { Bookmark, CalendarDays, Compass, Menu, MessageSquare, Moon, Radar, Shield, SlidersHorizontal, SquarePlus, UserRound } from "lucide-react";
+import { Bookmark, CalendarDays, ChevronDown, Compass, Menu, MessageSquare, Moon, Radar, Shield, SlidersHorizontal, SquarePlus, UserRound } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import { activities, addaViews, discoveryWindow, localities, type AddaView } from "../../shared/adda";
-import { button, field, message, panel, primary, quiet } from "../lib/adda";
+import { button, field, message, primary, quiet } from "../lib/adda";
 import type { Member } from "../lib/adda";
 import { NotificationBell } from "./NotificationBell";
 import { PostCard } from "./PostCard";
@@ -55,9 +55,9 @@ function MemberSettings({ user }: { user: Member }) {
     finally { setBusy(false); }
   }
   return (
-    <details className={`${panel} godhuli-settings-disclosure`}>
-      <summary className="text-lg font-semibold">Notifications and blocked hosts</summary>
-      <div className="mt-4 space-y-4">
+    <details className="godhuli-profile-settings">
+      <summary>Alerts & blocked hosts <ChevronDown size={16} aria-hidden="true" /></summary>
+      <div className="godhuli-section-stack pb-3">
       <p className="text-sm text-slate-300">Opt in to in-app alerts for one activity in one locality.</p>
       <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void change(false); }}>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -267,7 +267,7 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
             </div>}
             {saved && <AddaList posts={saved} coordinates={coordinates} onOpen={onOpen} personal />}
           </>}
-        </section> : section === "profile" && user ? <div className="godhuli-enter grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        </section> : section === "profile" && user ? <div className="godhuli-enter godhuli-profile-page">
           <ProfileModal user={user} onDeleted={onSignOut} />
           <MemberSettings user={user} />
         </div> : section === "feedback" && user ? <FeedbackForm onClose={() => goTo("discover")} />

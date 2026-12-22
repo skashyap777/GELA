@@ -29,7 +29,7 @@ export function AvatarSelector({ selectedAvatar, onSelect, name = "Godhuli" }: {
 }) {
   return (
     <fieldset className="godhuli-avatar-picker min-w-0">
-      <legend className="mb-2 font-semibold">Choose an avatar</legend>
+      <legend className="sr-only">Choose an avatar</legend>
       <div className="godhuli-avatar-grid">
         {avatars.map(([id, expression]) => (
           <button type="button" key={id} aria-label={expression} title={expression}
