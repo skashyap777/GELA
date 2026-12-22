@@ -165,8 +165,16 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
   const signupView = activeView === "open" || activeView === "closed";
   const dateFiltered = section === "discover" && activeView === "upcoming" && time !== "all";
   const filterCount = Number(Boolean(locality)) + Number(Boolean(activity)) + Number(signupView) + Number(dateFiltered);
-  const filterButton = <button className="godhuli-button godhuli-filter-trigger" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
-    <SlidersHorizontal size={17} aria-hidden="true" />Filters{filterCount > 0 && <span className="godhuli-filter-count">{filterCount}</span>}
+  function resetFilters() {
+    setActivity("");
+    setLocality("");
+    setTime("all");
+    if (signupView) setActiveView("upcoming");
+  }
+
+  const filterButton = <button className="godhuli-button godhuli-filter-trigger" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog"
+    aria-label={filterCount ? `Filters, ${filterCount} active` : undefined}>
+    <SlidersHorizontal size={16} aria-hidden="true" />Filters{filterCount > 0 && <span className="godhuli-filter-count" aria-hidden="true">{filterCount}</span>}
   </button>;
   const filterSummary = filterCount > 0 && <div className="godhuli-active-filters" aria-label="Active filters">
     {signupView && <button className={quiet} onClick={() => setActiveView("upcoming")}>{activeView === "open" ? "Open for signups" : "Signups closed"} <span aria-hidden="true">×</span></button>}
@@ -177,7 +185,7 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
   const navigation = <>
     <button className="godhuli-nav-button" aria-current={current("discover")} onClick={() => goTo("discover")}><Compass size={19} aria-hidden="true" />Discover</button>
     <button className="godhuli-nav-button" aria-current={current("mine")} onClick={() => membersOnly("mine")}><CalendarDays size={19} aria-hidden="true" />My Addas</button>
-    <button className="godhuli-nav-button" onClick={hostAdda}><Plus size={20} aria-hidden="true" />Host</button>
+    <button className="godhuli-nav-button godhuli-nav-host" onClick={hostAdda}><Plus size={20} aria-hidden="true" />Host</button>
     <button className="godhuli-nav-button" aria-current={current("profile")} onClick={() => membersOnly("profile")}><UserRound size={19} aria-hidden="true" />{user ? "Profile" : "Sign in"}</button>
   </>;
 
@@ -202,7 +210,7 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
         </div>
       </header>
       <nav className="godhuli-mobile-nav" aria-label="Mobile navigation">{navigation}</nav>
-      <main className="godhuli-shell relative mx-auto max-w-5xl space-y-5 px-4 pt-5 sm:px-6 sm:pt-8">
+      <main className="godhuli-shell relative mx-auto max-w-5xl space-y-5 px-4 pt-4 sm:px-6 sm:pt-8">
 
       {draft && user ? <PostComposer key={draft.mode === "new" ? "new" : draft.mode + draft.adda._id} draft={draft} userId={user.userId}
         onClose={() => setDraft(null)} onSaved={(id) => { setDraft(null); onOpen(id); }} />
@@ -245,26 +253,27 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
             <div className="godhuli-hero">
               <img src={journalPhotoUrl("hero")} alt="" className="godhuli-hero-photo" fetchPriority="high" />
               <div className="godhuli-hero-copy">
-                <p className="godhuli-local-label"><MapPin size={15} aria-hidden="true" />Guwahati</p>
-                <h1 id="discover-title">Aji kot adda?</h1>
-                <p>Godhulir Adda · Evening hangouts in Guwahati</p>
-                <div className="godhuli-actions godhuli-hero-actions">
-                  <button className={primary} onClick={() => membersOnly("availability")}><Moon size={16} aria-hidden="true" />I’m free tonight</button>
+                <div>
+                  <p className="godhuli-local-label"><MapPin size={14} aria-hidden="true" />Guwahati</p>
+                  <h1 id="discover-title">Aji kot adda?</h1>
                 </div>
+                <button className="godhuli-button godhuli-hero-cta" onClick={() => membersOnly("availability")}><Moon size={16} aria-hidden="true" />I’m free tonight</button>
               </div>
             </div>
-            <div className="space-y-3">
-              <h2 className="godhuli-page-title">Discover</h2>
-              <div className="godhuli-browse-controls"><LifecycleTabs label="Discover status" view={discoverView} onChange={setDiscoverView} />{filterButton}</div>
+            <div className="godhuli-discover-controls">
+              <div className="godhuli-section-heading">
+                <h2 className="godhuli-page-title">Discover</h2>
+                {filterButton}
+              </div>
+              <LifecycleTabs label="Discover status" view={discoverView} onChange={setDiscoverView} />
               {filterSummary}
             </div>
             {feed.status === "LoadingFirstPage" && <p role="status">Loading Addas…</p>}
             {feed.status === "Exhausted" && !feed.results.length &&
-              <div className={`${panel} space-y-2`}><p>No Addas match these filters.</p>
-                <div className="godhuli-actions">
-                  {discoverView === "upcoming" && time !== "weekend" && <button className={button} onClick={() => setTime("weekend")}>See this weekend</button>}
-                  <button className={quiet} onClick={() => membersOnly("availability")}>I’m free tonight</button>
-                </div>
+              <div className="godhuli-discover-empty">
+                <p>{filterCount ? "No Addas match your filters." : discoverView === "ongoing" ? "No Addas are live right now." : discoverView === "past" ? "No past Addas yet." : "No upcoming Addas yet."}</p>
+                {filterCount > 0 ? <button className={quiet} onClick={resetFilters}>Clear filters</button>
+                  : discoverView === "upcoming" && <button className={quiet} onClick={hostAdda}>Host an Adda</button>}
               </div>}
             <div className="godhuli-feed-grid">
               {feed.results.map((post) => card(post))}
@@ -293,8 +302,8 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
         </div>
         <div className="godhuli-actions godhuli-dialog-actions">
           {!coordinates && <button className={quiet} onClick={showDistances}><Radar size={16} aria-hidden="true" />Show distances</button>}
-          {filterCount > 0 && <button className={quiet} onClick={() => { setActivity(""); setLocality(""); setTime("all"); if (signupView) setActiveView("upcoming"); }}>Reset</button>}
-          <button className={primary} onClick={() => setFiltersOpen(false)}>Done</button>
+          {filterCount > 0 && <button className={quiet} onClick={resetFilters}>Reset</button>}
+          <button className="godhuli-button godhuli-filter-done" onClick={() => setFiltersOpen(false)}>Done</button>
         </div>
       </GodhuliDialog>}
     </>
