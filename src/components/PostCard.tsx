@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
-import { ArrowRight, Bookmark, CalendarClock, Copy, Ellipsis, HeartHandshake, MapPin, MessageCircle, Settings2, Share2, Ticket, Users } from "lucide-react";
+import { Bookmark, CalendarClock, Copy, Ellipsis, HeartHandshake, MapPin, MessageCircle, Settings2, Share2, Ticket, Users } from "lucide-react";
 import { api } from "../../convex/_generated/api";
-import { addaUrl, button, downloadAddaCalendar, field, formatAddaSchedule, formatTime, message, panel, primary, quiet, wrappedUpLabel } from "../lib/adda";
+import { addaRequestLabel, addaUrl, button, downloadAddaCalendar, field, formatAddaSchedule, formatTime, message, primary, quiet, wrappedUpLabel } from "../lib/adda";
 import type { Adda, Member } from "../lib/adda";
 import type { Id } from "../../convex/_generated/dataModel";
 import { Avatar } from "./AvatarSelector";
@@ -14,8 +14,8 @@ import { GodhuliDialog } from "./GodhuliDialog";
 import { GameScorebook } from "./GameScorebook";
 import { day, localInput } from "../../shared/adda";
 
-export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit, onRepeat, distance }: {
-  post: Adda; user: Member | null; detail?: boolean; distance?: number;
+export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, distance }: {
+  post: Adda; user: Member | null; distance?: number;
   onSignIn: () => void; onOpen: (id: string) => void; onEdit: (post: Adda) => void; onRepeat: (post: Adda) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -36,7 +36,7 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
   const [category, setCategory] = useState("Unsafe meetup");
   const [details, setDetails] = useState("");
   const [reportError, setReportError] = useState("");
-  const comments = useQuery(api.posts.getComments, user && detail && detailTab === "comments" ? { postId: post._id } : "skip");
+  const comments = useQuery(api.posts.getComments, user && detailTab === "comments" ? { postId: post._id } : "skip");
   const request = useMutation(api.joinRequests.requestToJoin);
   const leave = useMutation(api.joinRequests.leave);
   const cancel = useMutation(api.posts.cancel);
@@ -49,20 +49,16 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
   const block = useMutation(api.superadmin.block);
   const report = useMutation(api.superadmin.report);
   const preference = useMutation(api.posts.setPreference);
-  const preferences = useQuery(api.posts.preferences, user && detail ? { postId: post._id } : "skip");
+  const preferences = useQuery(api.posts.preferences, user ? { postId: post._id } : "skip");
   const isOpen = post.status === "open";
   const inProgress = post.inProgress;
   const lifecycle = post.status === "completed" ? wrappedUpLabel : post.status === "cancelled" ? "Cancelled"
     : inProgress ? "Happening now" : post.scheduledTime === null ? null : "Coming up";
-  const participation = post.requestStatus === "approved" && isOpen ? "You’re going"
-    : post.requestStatus === "pending" ? (isOpen ? "Request sent" : "Request closed")
-      : post.requestStatus === "waitlisted" ? (isOpen ? "Waitlisted" : "Waitlist closed")
-        : post.requestStatus === "rejected" ? "Declined"
-          : post.requestStatus === "left" ? "Left Adda" : post.requestStatus === "withdrawn" ? "Withdrawn" : null;
+  const participation = addaRequestLabel(post);
   const hasRequest = post.requestStatus === "pending" || post.requestStatus === "waitlisted";
   const going = post.requestStatus === "approved";
   const attendees = useQuery(api.posts.getAttendees,
-    user && detail && detailTab === "people" && post.status !== "cancelled" ? { postId: post._id } : "skip");
+    user && detailTab === "people" && post.status !== "cancelled" ? { postId: post._id } : "skip");
   const url = addaUrl(post._id);
   const shareText = `${post.activity} in ${post.location}`;
   const whatsapp = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${url.href}`)}`;
@@ -106,15 +102,13 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
   }
 
   return (
-    <article className={detail ? "godhuli-detail-card godhuli-enter" : `${panel} godhuli-feed-card`}>
-      <div className={`godhuli-card-intro ${detail ? "godhuli-card-intro-detail" : ""}`}>
-        <img className="godhuli-card-photo" src={journalPhotoUrl(photo)} alt="" loading={detail ? "eager" : "lazy"} decoding="async" />
+    <article className="godhuli-detail-card godhuli-enter">
+      <div className="godhuli-card-intro">
+        <img className="godhuli-card-photo" src={journalPhotoUrl(photo)} alt="" decoding="async" />
         <div className="min-w-0">
-          {detail ? <h1 className="godhuli-detail-title">{post.activity} in {post.location}</h1>
-            : <h3 className="godhuli-feed-title">{post.activity} in {post.location}</h3>}
+          <h1 className="godhuli-detail-title">{post.activity} in {post.location}</h1>
           <p className="godhuli-adda-state">
             {lifecycle && <span>{lifecycle}</span>}
-            {!detail && isOpen && (!post.signupsOpen || post.spotsLeft === 0) && <span>{spots}</span>}
             {participation && <span>{participation}</span>}
           </p>
           <div className="godhuli-adda-byline">
@@ -123,7 +117,7 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
               <p>{post.isHost ? "You’re hosting" : post.author ? <>Hosted by <strong>{post.author.displayName}</strong></> : "Godhuli Adda"}
                 {distance !== undefined ? ` · About ${distance} km away` : ""}</p>
             </div>
-            {detail && <div className="godhuli-post-tools" role="group" aria-label="Adda links">
+            <div className="godhuli-post-tools" role="group" aria-label="Adda links">
               <button className="godhuli-icon-button" type="button" aria-label="Share Adda" title="Share Adda" aria-haspopup="dialog" onClick={() => { setShareError(""); setSharing(true); }}>
                 <Share2 size={19} aria-hidden="true" />
               </button>
@@ -136,23 +130,11 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
               </button>
               {user && !post.isHost && <button className="godhuli-icon-button" aria-label="More Adda options" title="More options"
                 aria-haspopup="dialog" onClick={() => setOptionsOpen(true)}><Ellipsis size={22} aria-hidden="true" /></button>}
-            </div>}
+            </div>
           </div>
         </div>
       </div>
 
-      {!detail && <div className="godhuli-feed-summary">
-        <span>{formatTime(post.scheduledTime)}</span>
-        <span>{price}</span>
-        {post.signupsOpen && post.spotsLeft !== null && post.spotsLeft > 0 && <span>{post.spotsLeft} {post.spotsLeft === 1 ? "spot" : "spots"} left</span>}
-      </div>}
-      {!detail && <a className="godhuli-feed-link" href={url.href} onClick={(event) => {
-        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        onOpen(post._id);
-      }}>View Adda <ArrowRight size={18} aria-hidden="true" /></a>}
-
-      {detail && <>
       <div className="godhuli-detail-actions">
         {post.isHost && isOpen && <button className={primary} onClick={() => setOptionsOpen(true)}><Settings2 size={17} aria-hidden="true" />Manage Adda</button>}
         {post.signupsOpen && !post.isHost && !going && !hasRequest && post.requestStatus !== "rejected" &&
@@ -236,7 +218,6 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
         </div>)}
       </section>}
       </div>
-      </>}
       {optionsOpen && <GodhuliDialog title={post.isHost ? "Manage Adda" : "Adda options"} onClose={() => setOptionsOpen(false)}>
         <div className="godhuli-action-list">
           {post.isHost && isOpen && <>

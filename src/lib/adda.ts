@@ -45,6 +45,19 @@ export function formatAddaSchedule(post: Pick<Adda, "scheduledTime" | "endsAt" |
 
 export const wrappedUpLabel = "Wrapped up";
 
+export function addaRequestLabel(post: Pick<Adda, "requestStatus" | "status">) {
+  const open = post.status === "open";
+  switch (post.requestStatus) {
+    case "approved": return open ? "You’re going" : null;
+    case "pending": return open ? "Request sent" : "Request closed";
+    case "waitlisted": return open ? "Waitlisted" : "Waitlist closed";
+    case "rejected": return "Declined";
+    case "left": return "Left Adda";
+    case "withdrawn": return "Withdrawn";
+    default: return null;
+  }
+}
+
 export function nextOccurrence(start: number | null, now: number) {
   if (start === null) return now + day;
   const week = 7 * day;

@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { toast } from "sonner";
-import { Bookmark, CalendarDays, ChevronRight, Compass, MapPin, Menu, MessageSquare, Moon, Radar, Shield, SlidersHorizontal, SquarePlus, UserRound } from "lucide-react";
+import { Bookmark, CalendarDays, Compass, Menu, MessageSquare, Moon, Radar, Shield, SlidersHorizontal, SquarePlus, UserRound } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import { activities, addaViews, discoveryWindow, localities, type AddaView } from "../../shared/adda";
-import { addaUrl, button, field, formatTime, message, panel, primary, quiet, wrappedUpLabel } from "../lib/adda";
-import type { Adda, Member } from "../lib/adda";
+import { button, field, message, panel, primary, quiet } from "../lib/adda";
+import type { Member } from "../lib/adda";
 import { NotificationBell } from "./NotificationBell";
 import { PostCard } from "./PostCard";
+import { AddaList } from "./AddaList";
 import { PostComposer } from "./PostComposer";
 import type { Draft } from "./PostComposer";
 import { ProfileModal } from "./ProfileModal";
@@ -17,7 +18,6 @@ import { AdminPanel } from "./AdminPanel";
 import { FeedbackForm } from "./FeedbackForm";
 import { AvailabilityForm } from "./AvailabilityForm";
 import { localityDistance } from "../lib/localityDistance";
-import { addaPhoto, journalPhotoUrl } from "../lib/addaPhotos";
 import { GodhuliDialog } from "./GodhuliDialog";
 import { BackButton } from "./BackButton";
 
@@ -117,7 +117,10 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
   const hosted = usePaginatedQuery(api.posts.myHostedLifecycle, myFilters, { initialNumItems: 16 });
   const joined = usePaginatedQuery(api.posts.myJoinedLifecycle, myFilters, { initialNumItems: 16 });
   const saved = useQuery(api.posts.saved, user && section === "mine" && mineTab === "saved" && !selected ? { now } : "skip");
-  const mineGroups = [{ title: "Hosting", query: hosted }, { title: "Joining and requests", query: joined }];
+  const mineGroups = [
+    { id: "hosting", title: mineView === "past" ? "You hosted" : "You’re hosting", query: hosted },
+    { id: "joining", title: "Your requests", query: joined },
+  ];
   const detailStart = detail?.scheduledTime;
   const detailEnd = detail?.endsAt;
   useEffect(() => {
@@ -152,12 +155,6 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
     if (!navigator.geolocation) { toast.error("Location is unavailable in this browser."); return; }
     navigator.geolocation.getCurrentPosition(({ coords }) => setCoordinates(coords),
       () => toast.error("Allow location access to see approximate distances."));
-  }
-
-  function card(post: Adda, detailed = false) {
-    return <PostCard key={post._id} post={post} user={user} detail={detailed}
-      distance={coordinates && localityDistance(coordinates, post.location)} onSignIn={onSignIn} onOpen={onOpen}
-      onEdit={(adda) => setDraft({ mode: "edit", adda })} onRepeat={(adda) => setDraft({ mode: "repeat", adda })} />;
   }
 
   const current = (next: Section) => !draft && !selected && section === next ? "page" : undefined;
@@ -229,10 +226,14 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
 
       {draft && user ? <PostComposer key={draft.mode === "new" ? "new" : draft.mode + draft.adda._id} draft={draft} userId={user.userId}
         onSaved={(id) => { setDraft(null); onOpen(id); }} />
-        : selected ? detail === undefined ? <p role="status">Loading Adda…</p> : detail ? card(detail, true) : <p>This Adda is unavailable.</p>
-        : section === "mine" ? <section className="godhuli-section-stack">
+        : selected ? detail === undefined ? <p role="status">Loading Adda…</p> : detail
+          ? <PostCard key={detail._id} post={detail} user={user}
+            distance={coordinates && localityDistance(coordinates, detail.location)} onSignIn={onSignIn} onOpen={onOpen}
+            onEdit={(adda) => setDraft({ mode: "edit", adda })} onRepeat={(adda) => setDraft({ mode: "repeat", adda })} />
+          : <p>This Adda is unavailable.</p>
+        : section === "mine" ? <section className="godhuli-my-addas" aria-labelledby="my-addas-title">
           <div className="godhuli-section-heading">
-            <h1 className="godhuli-page-title">{mineTab === "saved" ? "Shortlist" : "Addas"}</h1>
+            <h1 className="godhuli-page-title" id="my-addas-title">{mineTab === "saved" ? "Shortlist" : "Addas"}</h1>
             {mineTab === "plans" && <div className="godhuli-header-tools">
               <button type="button" className="godhuli-icon-button" aria-label="Open shortlist" title="Shortlist" onClick={() => setMineTab("saved")}>
                 <Bookmark size={19} aria-hidden="true" />
@@ -243,19 +244,28 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
           {mineTab === "plans" ? <>
             <LifecycleTabs label="Your Addas by status" view={mineView} onChange={setMineView} />
             {filterSummary}
-            {mineGroups.every(({ query }) => query.status === "Exhausted" && !query.results.length) && <p className="godhuli-muted text-sm">Your Addas will show up here.</p>}
-            {mineGroups.filter(({ query }) => query.results.length || query.status !== "Exhausted").map(({ title, query }) => <section className="space-y-2" key={title}>
-              <h2 className="text-lg font-semibold">{title}</h2>
-              {[...new Map(query.results.map((post) => [post._id, post])).values()].sort((a, b) =>
-                mineView === "past" ? b.endsAt - a.endsAt : (a.scheduledTime ?? a.endsAt) - (b.scheduledTime ?? b.endsAt),
-              ).map((post) => card(post))}
-              {query.status === "CanLoadMore" && <button className={button} onClick={() => query.loadMore(16)}>Load more {title.toLowerCase()}</button>}
-              {(query.status === "LoadingFirstPage" || query.status === "LoadingMore") && <p role="status">Loading your plans…</p>}
-            </section>)}
+            {mineGroups.every(({ query }) => query.status === "Exhausted" && !query.results.length) && <div className="godhuli-discover-empty">
+              <p>{filterCount ? "None of your Addas match these filters." : mineView === "past" ? "No past Addas yet." : mineView === "ongoing" ? "None of your Addas are live right now." : "You don’t have an Adda on the calendar yet."}</p>
+              {filterCount > 0 ? <button className={quiet} onClick={resetFilters}>Clear filters</button>
+                : mineView === "upcoming" && <button className={quiet} onClick={hostAdda}>Host an Adda</button>}
+            </div>}
+            {mineGroups.filter(({ query }) => query.results.length || query.status !== "Exhausted").map(({ id, title, query }) => {
+              const posts = [...new Map(query.results.map((post) => [post._id, post])).values()].sort((a, b) =>
+                mineView === "past" ? b.endsAt - a.endsAt : (a.scheduledTime ?? a.endsAt) - (b.scheduledTime ?? b.endsAt));
+              return <section className="godhuli-my-addas-group" key={id} aria-labelledby={`adda-group-${id}`}>
+                <h2 id={`adda-group-${id}`}>{title}</h2>
+                <AddaList posts={posts} coordinates={coordinates} onOpen={onOpen} grouped personal />
+                {query.status === "CanLoadMore" && <button className={quiet} onClick={() => query.loadMore(16)}>Load more<span className="sr-only"> from {title}</span></button>}
+                {(query.status === "LoadingFirstPage" || query.status === "LoadingMore") && <p role="status" className="godhuli-muted text-sm">Loading Addas…</p>}
+              </section>;
+            })}
           </> : <>
-            {saved === undefined && <p role="status">Loading your shortlist…</p>}
-            {saved?.length === 0 && <p>Save an Adda to keep it on your shortlist.</p>}
-            {saved?.map((post) => card(post))}
+            {saved === undefined && <p role="status" className="godhuli-muted text-sm">Loading your shortlist…</p>}
+            {saved?.length === 0 && <div className="godhuli-discover-empty">
+              <p>Save an Adda you like to find it here later.</p>
+              <button className={quiet} onClick={() => goTo("discover")}>Browse Addas</button>
+            </div>}
+            {saved && <AddaList posts={saved} coordinates={coordinates} onOpen={onOpen} personal />}
           </>}
         </section> : section === "profile" && user ? <div className="godhuli-enter grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <ProfileModal user={user} onDeleted={onSignOut} />
@@ -283,31 +293,7 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
                 {filterCount > 0 ? <button className={quiet} onClick={resetFilters}>Clear filters</button>
                   : discoverView === "upcoming" && <button className={quiet} onClick={hostAdda}>Host an Adda</button>}
               </div>}
-            {feed.results.length > 0 && <ul className="godhuli-discover-list">
-              {feed.results.map((post) => {
-                const distance = coordinates && localityDistance(coordinates, post.location);
-                const cost = post.cost === null ? "Ask host for cost" : post.cost === 0 ? "Free" : `₹${post.cost}`;
-                const availability = post.status === "cancelled" ? "Cancelled" : post.status === "completed" ? wrappedUpLabel
-                  : !post.signupsOpen ? "Signups closed" : post.spotsLeft === null ? null
-                    : post.spotsLeft === 0 ? "Waitlist open" : `${post.spotsLeft} ${post.spotsLeft === 1 ? "spot" : "spots"} left`;
-                return <li key={post._id}>
-                  <a className="godhuli-discover-row" href={addaUrl(post._id).href} onClick={(event) => {
-                    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-                    event.preventDefault();
-                    onOpen(post._id);
-                  }}>
-                    <div className="godhuli-discover-row-copy">
-                      <h2>{post.activity}</h2>
-                      <p><MapPin size={14} aria-hidden="true" /><span>{post.location}{distance !== undefined ? ` · ${distance} km` : ""}</span></p>
-                      <p><CalendarDays size={14} aria-hidden="true" /><span>{formatTime(post.scheduledTime)}</span></p>
-                      <p className="godhuli-discover-row-meta">{cost}{availability && ` · ${availability}`}</p>
-                    </div>
-                    <img src={journalPhotoUrl(addaPhoto(post))} alt="" width={80} height={80} loading="lazy" decoding="async" />
-                    <ChevronRight className="godhuli-discover-chevron" size={17} aria-hidden="true" />
-                  </a>
-                </li>;
-              })}
-            </ul>}
+            <AddaList posts={feed.results} coordinates={coordinates} onOpen={onOpen} />
             {feed.status === "CanLoadMore" && <button className={button} onClick={() => feed.loadMore(16)}>Load more</button>}
             {feed.status === "LoadingMore" && <p role="status">Loading more…</p>}
           </section>}
