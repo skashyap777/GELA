@@ -30,7 +30,7 @@ export function SplashScreen({ onEnterAdda }: SplashScreenProps) {
           className="mb-8"
         >
           <h1 className="text-8xl md:text-9xl font-bold bg-gradient-to-r from-cyan-400 via-magenta-400 to-cyan-400 bg-clip-text text-transparent font-orbitron tracking-wider">
-            GELA
+            Godhuli
           </h1>
           <motion.div
             initial={{ width: 0 }}
@@ -47,7 +47,7 @@ export function SplashScreen({ onEnterAdda }: SplashScreenProps) {
           transition={{ duration: 1, delay: 0.8 }}
           className="text-xl md:text-2xl text-cyan-300 mb-4 font-rajdhani tracking-wide"
         >
-          Guwahati Evening Local Adda
+          Godhulir Adda · Evening hangouts in Guwahati
         </motion.p>
 
         {/* Chai Stall Description */}

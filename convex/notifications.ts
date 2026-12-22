@@ -33,7 +33,7 @@ export const markAsRead = mutation({ args: { id: v.id("notifications") }, handle
 export async function planChanged(ctx: MutationCtx, post: Doc<"posts">, cancelled: boolean, moderated = false) {
   return notifyPlanGuests(ctx, post, cancelled ? "plan_cancelled" : "plan_updated",
     moderated ? "Adda removed" : cancelled ? "Adda cancelled" : "Adda updated",
-    moderated ? "GELA moderation removed this Adda." : cancelled ? "The host cancelled this Adda." : "Check the latest plan details.");
+    moderated ? "Godhuli moderation removed this Adda." : cancelled ? "The host cancelled this Adda." : "Check the latest plan details.");
 }
 
 export async function planEnded(ctx: MutationCtx, post: Doc<"posts">, automatic = false) {

@@ -41,14 +41,14 @@ export default function App() {
 
   let content;
   if (isLoading || (isAuthenticated && user === undefined)) {
-    content = <p role="status" className="mx-auto max-w-xl px-4 py-14">Loading GELA…</p>;
+    content = <p role="status" className="mx-auto max-w-xl px-4 py-14">Loading Godhuli…</p>;
   } else if (isAuthenticated && user === null) {
     content = <main className="mx-auto max-w-xl space-y-3 px-4 py-14">
       <p>This account is unavailable. Sign out to browse public Addas.</p>
       <button className={button} onClick={() => void signOut()}>Sign out</button>
     </main>;
   } else if (user?.needsProfileSetup) {
-    content = <main className="gela-enter mx-auto max-w-xl px-4 py-6 sm:py-12">
+    content = <main className="godhuli-enter mx-auto max-w-xl px-4 py-6 sm:py-12">
       <ProfileModal key={user.userId} user={user} setup
         onClose={() => { setScreen("dashboard"); void signOut(); }} onSaved={() => setScreen("dashboard")} />
     </main>;
@@ -61,7 +61,7 @@ export default function App() {
 
   return (
     <ThemeProvider>
-      <div className="gela-app">
+      <div className="godhuli-app">
         {content}
         <Toaster theme="light" position="top-center" closeButton />
       </div>

@@ -15,12 +15,12 @@ export function AuthFlow({ onBack }: { onBack: () => void }) {
   const [notice, setNotice] = useState("");
 
   return (
-    <main className="gela-enter mx-auto max-w-md px-4 py-8 sm:py-16">
+    <main className="godhuli-enter mx-auto max-w-md px-4 py-8 sm:py-16">
       <button className={`${button} mb-4`} type="button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Back to Addas</button>
       <div className={`${panel} space-y-5`}>
         <div className="space-y-3">
-          <span className="gela-mark"><MapPin size={21} aria-hidden="true" /></span>
-          <h1 className="text-3xl font-extrabold">{flow === "signIn" ? "Sign in to GELA" : flow === "recover" ? "Recover your account" : "Create a GELA account"}</h1>
+          <span className="godhuli-mark"><MapPin size={21} aria-hidden="true" /></span>
+          <h1 className="text-3xl font-extrabold">{flow === "signIn" ? "Sign in to Godhuli" : flow === "recover" ? "Recover your account" : "Create a Godhuli account"}</h1>
         </div>
         <form key={flow} className="space-y-4" onSubmit={async (event) => {
           event.preventDefault();
@@ -54,11 +54,11 @@ export function AuthFlow({ onBack }: { onBack: () => void }) {
               required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]{3,24}" title="3 to 24 letters, numbers, or underscores" />
           </label>
           <div>
-            <label htmlFor="gela-password">{flow === "recover" ? "New password" : "Password"}</label>
+            <label htmlFor="godhuli-password">{flow === "recover" ? "New password" : "Password"}</label>
             <div className="relative">
-            <input className={`${field} gela-password`} id="gela-password" name="password" type={showPassword ? "text" : "password"} autoComplete={flow === "signIn" ? "current-password" : "new-password"}
+            <input className={`${field} godhuli-password`} id="godhuli-password" name="password" type={showPassword ? "text" : "password"} autoComplete={flow === "signIn" ? "current-password" : "new-password"}
               required minLength={8} maxLength={128} />
-            <button className="gela-password-toggle gela-icon-button" type="button"
+            <button className="godhuli-password-toggle godhuli-icon-button" type="button"
               aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>
               {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
             </button>
@@ -71,7 +71,7 @@ export function AuthFlow({ onBack }: { onBack: () => void }) {
             <input name="recoveryCode" className={field} required maxLength={36} autoComplete="off" spellCheck={false} />
           </label>}
           {flow === "signUp" && <p className="text-sm text-slate-300">Use at least 8 characters. You can set up an optional recovery code in Profile.</p>}
-          {notice && <p role="status" className="gela-muted">{notice}</p>}
+          {notice && <p role="status" className="godhuli-muted">{notice}</p>}
           {error && <p role="alert" className="text-rose-300">{error}</p>}
           <button className={`${primary} w-full`} disabled={busy}>{busy ? "Please wait…" : flow === "recover" ? "Reset password" : flow === "signIn" ? "Sign in" : "Create account"}</button>
         </form>

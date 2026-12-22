@@ -5,7 +5,7 @@ import { api } from "../../convex/_generated/api";
 import { activities, day, hour, localInput, localities } from "../../shared/adda";
 import { button, field, formatTime, message, nextOccurrence, panel, primary, quiet } from "../lib/adda";
 import type { Adda } from "../lib/adda";
-import { GelaDialog } from "./GelaDialog";
+import { GodhuliDialog } from "./GodhuliDialog";
 
 export type Draft =
   | { mode: "edit"; adda: Adda }
@@ -28,7 +28,7 @@ type StoredDraft = { activity?: string; locality?: string; content?: string; pri
 
 export function PostComposer({ draft, userId, onClose, onSaved }: { draft: Draft; userId: string; onClose: () => void; onSaved: (id: string) => void }) {
   const source = draft.mode === "new" ? null : draft.adda;
-  const key = `gela-draft:${userId}:${draft.mode}:${source?._id ?? (draft.mode === "new" ? draft.start ?? "" : "")}`;
+  const key = `godhuli-draft:${userId}:${draft.mode}:${source?._id ?? (draft.mode === "new" ? draft.start ?? "" : "")}`;
   const [stored] = useState<StoredDraft>(() => {
     try { return JSON.parse(sessionStorage.getItem(key) ?? "{}") ?? {}; }
     catch { return {}; }
@@ -93,7 +93,7 @@ export function PostComposer({ draft, userId, onClose, onSaved }: { draft: Draft
   return (
     <section className={panel} aria-labelledby="composer-title">
       <h2 id="composer-title" className="mb-4 text-xl font-semibold">{draft.mode === "edit" ? "Edit Adda" : draft.mode === "repeat" ? "Host again" : "Host an Adda"}</h2>
-      {draft.mode === "repeat" && <p className="gela-muted mb-4">This meetup keeps the same game scorebook. Set a new time and meeting spot.</p>}
+      {draft.mode === "repeat" && <p className="godhuli-muted mb-4">This meetup keeps the same game scorebook. Set a new time and meeting spot.</p>}
       <form className="space-y-4" onSubmit={(event) => {
         event.preventDefault();
         if (!Number.isFinite(endsAt) || endsAt <= scheduledTime) {
@@ -107,7 +107,7 @@ export function PostComposer({ draft, userId, onClose, onSaved }: { draft: Draft
         setError("");
         setPreview(true);
       }}>
-        {draft.mode === "new" && <div className="gela-actions gela-templates" role="group" aria-label="Adda templates">
+        {draft.mode === "new" && <div className="godhuli-actions godhuli-templates" role="group" aria-label="Adda templates">
           {templates.map(({ label, activity: templateActivity, prompt }) => (
             <button type="button" className={button} key={label} aria-pressed={content === prompt} onClick={() => {
               setActivity(templateActivity);
@@ -127,7 +127,7 @@ export function PostComposer({ draft, userId, onClose, onSaved }: { draft: Draft
             : <div className="space-y-1">
               <p className="font-semibold">Start time (IST)</p>
               <p>{formatTime(liveStart)}</p>
-              <p className="gela-muted text-sm">The start time is fixed while your Adda is in progress.</p>
+              <p className="godhuli-muted text-sm">The start time is fixed while your Adda is in progress.</p>
             </div>}
           {liveStart === null ? <div className="space-y-1">
             <label className="block">End time (IST)<input className={field} type="datetime-local" max={latest}
@@ -138,7 +138,7 @@ export function PostComposer({ draft, userId, onClose, onSaved }: { draft: Draft
           </div> : <div className="space-y-1">
             <p className="font-semibold">End time (IST)</p>
             <p>{formatTime(endsAt)}</p>
-            <p className="gela-muted text-sm">Use Extend time on the Adda page to change this.</p>
+            <p className="godhuli-muted text-sm">Use Extend time on the Adda page to change this.</p>
           </div>}
           <label>Public venue or landmark<input className={field} value={meetingSpot} required maxLength={120} onChange={(event) => setMeetingSpot(event.target.value)} /></label>
           <label>Cost per person (₹)<input className={field} type="number" min="0" max="10000" required value={cost} onChange={(event) => setCost(event.target.value)} /></label>
@@ -151,29 +151,29 @@ export function PostComposer({ draft, userId, onClose, onSaved }: { draft: Draft
           <label><input type="checkbox" checked={soloWelcome} onChange={(event) => setSoloWelcome(event.target.checked)} /> Solo welcome</label>
           <label><input type="checkbox" checked={beginnerFriendly} onChange={(event) => setBeginnerFriendly(event.target.checked)} /> Beginner-friendly</label>
         </div>
-        <div className="gela-actions">
+        <div className="godhuli-actions">
           <button className={primary} disabled={busy}>Preview Adda</button>
           <button className={quiet} type="button" onClick={onClose}>Close</button>
         </div>
         {!preview && error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       </form>
-      {preview && <GelaDialog title="Guest preview" onClose={() => { if (!busy) setPreview(false); }}>
+      {preview && <GodhuliDialog title="Guest preview" onClose={() => { if (!busy) setPreview(false); }}>
         <div className="space-y-2">
           <p className="font-semibold">{activity} · {locality}</p>
           <p>Starts {formatTime(scheduledTime)}</p>
           <p>Ends {formatTime(endsAt)} · {duration}</p>
           <p>{Number(cost) === 0 ? "Free" : `₹${cost} per person`} · {capacity} total spots</p>
-          <p className="gela-muted">{privateSpot ? "Meeting spot shared after approval" : meetingSpot}</p>
+          <p className="godhuli-muted">{privateSpot ? "Meeting spot shared after approval" : meetingSpot}</p>
           <p className="whitespace-pre-wrap break-words">{content}</p>
           {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-          <div className="gela-actions gela-dialog-actions">
+          <div className="godhuli-actions godhuli-dialog-actions">
             <button className={quiet} disabled={busy} onClick={() => setPreview(false)}>Back to edit</button>
             <button className={primary} disabled={busy} onClick={() => void publish()}>
               {busy ? "Saving…" : draft.mode === "edit" ? "Save changes" : "Publish Adda"}
             </button>
           </div>
         </div>
-      </GelaDialog>}
+      </GodhuliDialog>}
     </section>
   );
 }

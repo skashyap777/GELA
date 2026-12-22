@@ -31,16 +31,20 @@ export function needsProfileSetup(user: Doc<"users">) {
 
 export function displayNameFor(user: Doc<"users"> | null) {
   const name = user?.displayName.trim();
-  return user && name && name.toLowerCase() !== user.username.toLowerCase() && !needsProfileSetup(user) ? name : "GELA member";
+  return user && name && name.toLowerCase() !== user.username.toLowerCase() && !needsProfileSetup(user) ? name : "Godhuli member";
 }
 
 export function isModerator(user: Doc<"users"> | null) {
-  const ids = (process.env.GELA_MODERATOR_USER_IDS ?? "").split(",").map((value) => value.trim());
+  const ids = (process.env.GODHULI_MODERATOR_USER_IDS ?? process.env.GELA_MODERATOR_USER_IDS ?? "").split(",").map((value) => value.trim());
   return isAdmin(user) || Boolean(user?.passwordAccount && ids.includes(user._id));
 }
 
 export function isAdmin(user: Doc<"users"> | null) {
-  return Boolean(user?.passwordAccount && user._id === process.env.GELA_ADMIN_USER_ID?.trim());
+  return Boolean(user?.passwordAccount && user._id === (process.env.GODHULI_ADMIN_USER_ID ?? process.env.GELA_ADMIN_USER_ID)?.trim());
+}
+
+export function adminTotpSecret() {
+  return (process.env.GODHULI_ADMIN_TOTP_SECRET ?? process.env.GELA_ADMIN_TOTP_SECRET)?.trim();
 }
 
 export async function adminVerifiedUntil(ctx: Context, user: Doc<"users">) {
@@ -53,7 +57,7 @@ export async function adminVerifiedUntil(ctx: Context, user: Doc<"users">) {
 export async function requireAdmin(ctx: Context) {
   const user = await viewer(ctx);
   if (!user || !isAdmin(user)) throw new ConvexError("Admin access is required.");
-  if (process.env.GELA_ADMIN_TOTP_SECRET?.trim() && (await adminVerifiedUntil(ctx, user) ?? 0) <= Date.now()) {
+  if (adminTotpSecret() && (await adminVerifiedUntil(ctx, user) ?? 0) <= Date.now()) {
     throw new ConvexError("Unlock Admin with your authenticator.");
   }
   return user;

@@ -1,7 +1,7 @@
 {
-  "name": "GELA - Guwahati Evening Local Adda",
-  "short_name": "GELA",
-  "description": "A community platform for local discussions and connections",
+  "name": "Godhuli",
+  "short_name": "Godhuli",
+  "description": "Find or host an evening adda in Guwahati.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",

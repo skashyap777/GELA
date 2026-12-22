@@ -1,4 +1,4 @@
-name: Publish GELA to GitHub Pages
+name: Publish Godhuli to GitHub Pages
 
 on:
   push:
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/configure-pages@v5
         id: pages
       - run: npm ci
-      - name: Build GELA
+      - name: Build Godhuli
         run: |
           if [ -z "$VITE_CONVEX_URL" ]; then
             echo "Set the VITE_CONVEX_URL repository variable before publishing."
@@ -32,7 +32,7 @@ jobs:
           fi
           npm run build
         env:
-          GELA_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          GODHULI_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
       - uses: actions/upload-pages-artifact@v4
         with:

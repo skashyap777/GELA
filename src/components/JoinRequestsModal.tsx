@@ -10,7 +10,7 @@ export function JoinRequestsModal({ postId, full, signupsOpen }: { postId: Id<"p
   return (
     <section className={`${panel} space-y-2`} aria-label="Join requests">
       <h3 className="font-semibold">Join requests and waitlist</h3>
-      {!signupsOpen && <p className="gela-muted text-sm">Signups are closed. You can still approve existing requests when there’s space.</p>}
+      {!signupsOpen && <p className="godhuli-muted text-sm">Signups are closed. You can still approve existing requests when there’s space.</p>}
       {requests === undefined && <p role="status">Loading requests…</p>}
       {requests?.length === 0 && <p className="text-sm text-slate-300">No requests to review.</p>}
       {requests?.map((request) => (

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { Bell } from "lucide-react";
 import { api } from "../../convex/_generated/api";
-import { GelaDialog } from "./GelaDialog";
+import { GodhuliDialog } from "./GodhuliDialog";
 
 export function NotificationBell({ onOpen }: { onOpen: (id: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -11,11 +11,11 @@ export function NotificationBell({ onOpen }: { onOpen: (id: string) => void }) {
   const unread = items.filter((item) => !item.read).length;
   return (
     <div>
-      <button className="gela-icon-button" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button className="godhuli-icon-button" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <Bell size={21} aria-hidden="true" />
-        {!!unread && <span className="gela-unread" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
+        {!!unread && <span className="godhuli-unread" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
       </button>
-      {open && <GelaDialog title="Notifications" onClose={() => setOpen(false)}>
+      {open && <GodhuliDialog title="Notifications" onClose={() => setOpen(false)}>
         {items.length === 0 && <p className="text-sm text-slate-300">No notifications yet.</p>}
         {items.map((item) => (
           <button key={item._id} className="block min-h-11 w-full border-b border-white/10 px-2 py-2 text-left text-sm hover:bg-white/5" onClick={() => {
@@ -26,7 +26,7 @@ export function NotificationBell({ onOpen }: { onOpen: (id: string) => void }) {
             <span className="block text-slate-300">{item.message}</span>
           </button>
         ))}
-      </GelaDialog>}
+      </GodhuliDialog>}
     </div>
   );
 }

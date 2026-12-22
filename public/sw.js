@@ -1,5 +1,5 @@
 // public/sw.js
-const CACHE_NAME = 'gela-v1';
+const CACHE_NAME = 'godhuli-v1';
 const urlsToCache = [
   '/',
   '/index.html',

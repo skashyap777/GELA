@@ -23,13 +23,13 @@ async function setup() {
   const admin = { ...adminMember, client: t.withIdentity({ subject: `${adminMember.id}|${session}` }) };
   const ordinary = await member("ordinary");
   const moderator = await member("moderator");
-  vi.stubEnv("GELA_ADMIN_USER_ID", admin.id);
-  vi.stubEnv("GELA_MODERATOR_USER_IDS", moderator.id);
+  vi.stubEnv("GODHULI_ADMIN_USER_ID", admin.id);
+  vi.stubEnv("GODHULI_MODERATOR_USER_IDS", moderator.id);
   return { t, admin, ordinary, moderator };
 }
 
 async function unlockAdmin(admin: Awaited<ReturnType<typeof setup>>["admin"]) {
-  vi.stubEnv("GELA_ADMIN_TOTP_SECRET", testSecret);
+  vi.stubEnv("GODHULI_ADMIN_TOTP_SECRET", testSecret);
   const totp = new TOTP({ secret: Secret.fromBase32(testSecret) });
   const unlockCode = totp.generate({ timestamp: Date.now() });
   expect(await admin.client.mutation(api.admin.unlock, { otp: unlockCode })).toEqual({ error: null });
@@ -90,7 +90,7 @@ test("admins can hide, restore, and permanently delete Addas with dependent reco
   expect(await t.run((ctx) => ctx.db.query("comments").collect())).toEqual([]);
   expect(await t.run((ctx) => ctx.db.query("joinRequests").collect())).toEqual([]);
   const team = await admin.client.mutation(api.posts.createPost, plan());
-  expect(await t.query(api.posts.getPost, { id: team, now: Date.now() })).toMatchObject({ author: { displayName: "GELA Team" } });
+  expect(await t.query(api.posts.getPost, { id: team, now: Date.now() })).toMatchObject({ author: { displayName: "Godhuli Team" } });
 });
 
 test("suspension blocks member actions and permanent deletion removes hosted Addas", async () => {

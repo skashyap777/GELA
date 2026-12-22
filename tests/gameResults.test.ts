@@ -25,7 +25,7 @@ async function setup() {
   const guest = await member("guest");
   const other = await member("other");
   const admin = await member("admin");
-  vi.stubEnv("GELA_ADMIN_USER_ID", admin.id);
+  vi.stubEnv("GODHULI_ADMIN_USER_ID", admin.id);
   const postId = await host.client.mutation(api.posts.createPost, plan);
   await guest.client.mutation(api.joinRequests.requestToJoin, { id: postId });
   const [request] = await host.client.query(api.joinRequests.getPendingRequests, { postId });

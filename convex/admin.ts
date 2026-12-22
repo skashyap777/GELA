@@ -4,13 +4,12 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { day } from "../shared/adda";
-import { displayNameFor, isAdmin, requireAdmin } from "./identity";
+import { adminTotpSecret, displayNameFor, isAdmin, requireAdmin, viewer } from "./identity";
 import { inviteDigest } from "./invites";
 import { planChanged } from "./notifications";
 import { endOf, guestsOf, planStatus } from "./addaDetails";
 import { Secret, TOTP } from "otpauth";
 import { getAuthSessionId } from "@convex-dev/auth/server";
-import { viewer } from "./identity";
 
 const batchSize = 20;
 const postStatus = v.union(v.literal("open"), v.literal("cancelled"), v.literal("completed"), v.literal("removed"));
@@ -22,7 +21,7 @@ function reasonText(input: string) {
 }
 
 async function checkAdminCode(ctx: MutationCtx, admin: Doc<"users">, code?: string) {
-  const secret = process.env.GELA_ADMIN_TOTP_SECRET?.trim();
+  const secret = adminTotpSecret();
   if (!secret) return "Set up the admin authenticator before permanently deleting data.";
   const now = Date.now();
   const windowStart = admin.adminOtpWindow ?? 0;
@@ -98,7 +97,7 @@ export const adda = query({
     if (!post) return null;
     const author = await ctx.db.get(post.authorId);
     const reports = await ctx.db.query("reports").withIndex("by_post", (q) => q.eq("postId", id)).order("desc").take(25);
-    return { ...addaSummary(post), host: post.teamPost ? "GELA Team" : author ? displayNameFor(author) : "Deleted member",
+    return { ...addaSummary(post), host: post.teamPost ? "Godhuli Team" : author ? displayNameFor(author) : "Deleted member",
       cost: post.cost, capacity: post.maxParticipants, attendees: guestsOf(post).size,
       reports: reports.map(({ _id, category, details, reviewedAt }) => ({ id: _id, category, details, reviewedAt })) };
   },

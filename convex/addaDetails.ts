@@ -96,7 +96,7 @@ export async function presentPlan(ctx: QueryCtx, post: Doc<"posts">, user: Doc<"
   const profile = publicProfile(author);
   const status = planStatus(post, now);
   return {
-    _id: post._id, author: post.teamPost && profile ? { ...profile, displayName: "GELA Team" } : profile, isHost, content: post.content, location: post.location ?? "Guwahati",
+    _id: post._id, author: post.teamPost && profile ? { ...profile, displayName: "Godhuli Team" } : profile, isHost, content: post.content, location: post.location ?? "Guwahati",
     scheduledTime: post.scheduledTime ?? null, endsAt: endOf(post), activity: post.activity ?? "Other",
     meetingSpot: !post.privateSpot || isHost || going ? post.meetingSpot ?? null : null,
     privateSpot: post.privateSpot ?? false, cost: post.cost ?? null, maxParticipants: post.maxParticipants ?? null,

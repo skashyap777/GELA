@@ -4,7 +4,7 @@ import path from "path";
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
-  base: process.env.GELA_BASE_PATH || "/",
+  base: process.env.GODHULI_BASE_PATH || process.env.GELA_BASE_PATH || "/",
   plugins: [
     react(),
     // The code below enables dev tools like taking screenshots of your site

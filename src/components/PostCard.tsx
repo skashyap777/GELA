@@ -10,7 +10,7 @@ import { Avatar } from "./AvatarSelector";
 import { JoinRequestsModal } from "./JoinRequestsModal";
 import { InstagramChip } from "./InstagramChip";
 import { addaPhoto, journalPhotoUrl } from "../lib/addaPhotos";
-import { GelaDialog } from "./GelaDialog";
+import { GodhuliDialog } from "./GodhuliDialog";
 import { GameScorebook } from "./GameScorebook";
 import { day, localInput } from "../../shared/adda";
 
@@ -101,40 +101,40 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
   }
 
   return (
-    <article className={`${panel} ${detail ? "gela-detail-card gela-enter" : "gela-feed-card"}`}>
-      <div className={`gela-card-intro ${detail ? "gela-card-intro-detail" : ""}`}>
-        <img className="gela-card-photo" src={journalPhotoUrl(photo)} alt="" loading={detail ? "eager" : "lazy"} decoding="async" />
+    <article className={`${panel} ${detail ? "godhuli-detail-card godhuli-enter" : "godhuli-feed-card"}`}>
+      <div className={`godhuli-card-intro ${detail ? "godhuli-card-intro-detail" : ""}`}>
+        <img className="godhuli-card-photo" src={journalPhotoUrl(photo)} alt="" loading={detail ? "eager" : "lazy"} decoding="async" />
         <div className="min-w-0">
-          {detail ? <h1 className="gela-detail-title">{post.activity} in {post.location}</h1>
-            : <h3 className="gela-feed-title">{post.activity} in {post.location}</h3>}
+          {detail ? <h1 className="godhuli-detail-title">{post.activity} in {post.location}</h1>
+            : <h3 className="godhuli-feed-title">{post.activity} in {post.location}</h3>}
           <div className="mt-2 flex items-center gap-2 text-sm text-slate-300">
             {post.author && <Avatar id={post.author.avatar} name={post.author.displayName} className="size-7 text-[10px]" />}
-            <p className="min-w-0 break-words">{post.author ? `Hosted by ${post.author.displayName}` : "GELA Adda"}
+            <p className="min-w-0 break-words">{post.author ? `Hosted by ${post.author.displayName}` : "Godhuli Adda"}
               {distance !== undefined ? ` · About ${distance} km away` : ""}</p>
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <span className="gela-status">{lifecycle}</span>
-            {isOpen && (detail || !post.signupsOpen || post.spotsLeft === 0) && <span className={`gela-status${post.signupsOpen ? "" : " gela-status-closed"}`}>
+            <span className="godhuli-status">{lifecycle}</span>
+            {isOpen && (detail || !post.signupsOpen || post.spotsLeft === 0) && <span className={`godhuli-status${post.signupsOpen ? "" : " godhuli-status-closed"}`}>
               {!post.signupsOpen ? "Signups closed" : post.spotsLeft === 0 ? "Waitlist open" : "Signups open"}
             </span>}
-            {participation && <span className="gela-status">{participation}</span>}
+            {participation && <span className="godhuli-status">{participation}</span>}
           </div>
         </div>
       </div>
 
-      {!detail && <div className="gela-feed-summary">
+      {!detail && <div className="godhuli-feed-summary">
         <span>{formatTime(post.scheduledTime)}</span>
         <span>{price}</span>
         {post.signupsOpen && post.spotsLeft !== null && post.spotsLeft > 0 && <span>{post.spotsLeft} {post.spotsLeft === 1 ? "spot" : "spots"} left</span>}
       </div>}
-      {!detail && <a className="gela-feed-link" href={url.href} onClick={(event) => {
+      {!detail && <a className="godhuli-feed-link" href={url.href} onClick={(event) => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         onOpen(post._id);
       }}>View Adda <ArrowRight size={18} aria-hidden="true" /></a>}
 
       {detail && <>
-      <div className="gela-detail-actions">
+      <div className="godhuli-detail-actions">
         {post.isHost && isOpen && <button className={primary} onClick={() => setOptionsOpen(true)}><Settings2 size={17} aria-hidden="true" />Manage Adda</button>}
         {post.signupsOpen && !post.isHost && !going && !hasRequest && post.requestStatus !== "rejected" &&
           <button className={primary} disabled={busy} onClick={() => requireSignIn(() => void run(async () => {
@@ -145,68 +145,68 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
           onClick={() => void run(() => attend({ id: post._id }), "Attendance confirmed.")}>Confirm attendance</button>}
         {post.canRepeat && !isOpen && (!post.canConfirmAttendance || post.attended) &&
           <button className={primary} onClick={() => onRepeat(post)}>Host next round</button>}
-        <div className="gela-post-tools" role="group" aria-label="Adda links">
-          <button className="gela-icon-button" type="button" aria-label="Share Adda" title="Share Adda" aria-haspopup="dialog" onClick={() => { setShareError(""); setSharing(true); }}>
+        <div className="godhuli-post-tools" role="group" aria-label="Adda links">
+          <button className="godhuli-icon-button" type="button" aria-label="Share Adda" title="Share Adda" aria-haspopup="dialog" onClick={() => { setShareError(""); setSharing(true); }}>
             <Share2 size={19} aria-hidden="true" />
           </button>
-          <button className="gela-icon-button" type="button" aria-label={preferences?.saved ? "Remove from shortlist" : "Save to shortlist"}
+          <button className="godhuli-icon-button" type="button" aria-label={preferences?.saved ? "Remove from shortlist" : "Save to shortlist"}
             aria-pressed={!!preferences?.saved} disabled={busy || (!!user && !preferences)}
             onClick={() => requireSignIn(() => void run(
               () => preference({ postId: post._id, kind: "save", enabled: !preferences?.saved }),
               preferences?.saved ? "Removed from shortlist." : "Saved to your shortlist."))}>
             <Bookmark size={19} fill={preferences?.saved ? "currentColor" : "none"} aria-hidden="true" />
           </button>
-          {user && !post.isHost && <button className="gela-icon-button" aria-label="More Adda options" title="More options"
+          {user && !post.isHost && <button className="godhuli-icon-button" aria-label="More Adda options" title="More options"
             aria-haspopup="dialog" onClick={() => setOptionsOpen(true)}><Ellipsis size={22} aria-hidden="true" /></button>}
         </div>
       </div>
-      <div className="gela-view-tabs gela-detail-tabs" role="group" aria-label="Adda sections">
+      <div className="godhuli-view-tabs godhuli-detail-tabs" role="group" aria-label="Adda sections">
         {tabs.map(([value, label]) => <button key={value} aria-pressed={detailTab === value} onClick={() => setDetailTab(value)}>
-          {label}{value === "comments" && post.commentCount > 0 && <span className="gela-tab-count">{post.commentCount}</span>}
+          {label}{value === "comments" && post.commentCount > 0 && <span className="godhuli-tab-count">{post.commentCount}</span>}
         </button>)}
       </div>
-      <div className="gela-detail-content gela-enter" key={detailTab}>
+      <div className="godhuli-detail-content godhuli-enter" key={detailTab}>
       {detailTab === "overview" && <>
-      <dl className="gela-card-info grid grid-cols-2 gap-x-4 gap-y-3 p-3 text-sm sm:grid-cols-4">
-        <div><dt className="gela-card-label"><CalendarClock size={15} aria-hidden="true" />Schedule</dt>
+      <dl className="godhuli-card-info grid grid-cols-2 gap-x-4 gap-y-3 p-3 text-sm sm:grid-cols-4">
+        <div><dt className="godhuli-card-label"><CalendarClock size={15} aria-hidden="true" />Schedule</dt>
           <dd>{post.scheduledTime === null ? formatTime(null) : <>
             <div>Starts {formatTime(post.scheduledTime)}</div>
-            {post.status !== "cancelled" && <div className="gela-muted">{post.status === "completed" ? "Ended" : "Ends"} {formatTime(post.endsAt)}</div>}
+            {post.status !== "cancelled" && <div className="godhuli-muted">{post.status === "completed" ? "Ended" : "Ends"} {formatTime(post.endsAt)}</div>}
           </>}</dd></div>
-        <div className="min-w-0"><dt className="gela-card-label"><MapPin size={15} aria-hidden="true" />Meeting spot</dt><dd className="break-words">{post.meetingSpot
+        <div className="min-w-0"><dt className="godhuli-card-label"><MapPin size={15} aria-hidden="true" />Meeting spot</dt><dd className="break-words">{post.meetingSpot
           ? <a className="underline underline-offset-2" target="_blank" rel="noopener noreferrer"
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(post.meetingSpot + ", Guwahati")}`}>{post.meetingSpot}</a>
           : post.privateSpot ? "Shared after approval" : post.location}</dd></div>
-        <div><dt className="gela-card-label"><Ticket size={15} aria-hidden="true" />Cost per person</dt><dd>{price}</dd></div>
-        <div><dt className="gela-card-label"><Users size={15} aria-hidden="true" />Spots left</dt><dd>{!isOpen || !post.signupsOpen ? "Closed" : post.spotsLeft === null ? "Ask the host" : post.spotsLeft === 0 ? "Full" : post.spotsLeft}</dd></div>
+        <div><dt className="godhuli-card-label"><Ticket size={15} aria-hidden="true" />Cost per person</dt><dd>{price}</dd></div>
+        <div><dt className="godhuli-card-label"><Users size={15} aria-hidden="true" />Spots left</dt><dd>{!isOpen || !post.signupsOpen ? "Closed" : post.spotsLeft === null ? "Ask the host" : post.spotsLeft === 0 ? "Full" : post.spotsLeft}</dd></div>
       </dl>
       <p className="whitespace-pre-wrap break-words text-slate-100">{post.content}</p>
-      {(post.soloWelcome || post.beginnerFriendly) && <div className="gela-welcome-tags">
+      {(post.soloWelcome || post.beginnerFriendly) && <div className="godhuli-welcome-tags">
         {post.soloWelcome && <span>Solo welcome</span>}{post.beginnerFriendly && <span>Beginner-friendly</span>}
       </div>}
-      {post.attended && <p className="gela-muted text-sm">Attendance confirmed</p>}
+      {post.attended && <p className="godhuli-muted text-sm">Attendance confirmed</p>}
       </>}
       {detailTab === "people" && post.status !== "cancelled" && <section className="space-y-2" aria-labelledby="adda-attendees">
         {post.isHost && isOpen && <JoinRequestsModal postId={post._id} full={post.spotsLeft === 0} signupsOpen={post.signupsOpen} />}
         <h2 id="adda-attendees" className="font-semibold">{post.status === "completed" ? "Host and approved members" : "Who’s going"}</h2>
         {!user ? <button className={quiet} onClick={onSignIn}>Sign in to see who’s going</button>
-          : attendees === undefined ? <p role="status" className="gela-muted text-sm">Loading attendees…</p>
-            : attendees.length === 0 ? <p className="gela-muted text-sm">No attendees to show.</p>
+          : attendees === undefined ? <p role="status" className="godhuli-muted text-sm">Loading attendees…</p>
+            : attendees.length === 0 ? <p className="godhuli-muted text-sm">No attendees to show.</p>
               : <ul className="space-y-2">
                 {attendees.map((person) => (
                   <li key={person.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-white/5 px-3 py-2">
                     <Avatar id={person.avatar} name={person.displayName} className="size-8 text-xs" />
                     <span className="min-w-0 break-words text-sm">
-                      {person.displayName}{person.isHost && <span className="gela-muted"> · Host</span>}
-                      {user.userId === person.id && <span className="gela-muted"> · You</span>}
+                      {person.displayName}{person.isHost && <span className="godhuli-muted"> · Host</span>}
+                      {user.userId === person.id && <span className="godhuli-muted"> · You</span>}
                     </span>
                     {person.handle && <>
                       <InstagramChip handle={person.handle} />
-                      <span className="gela-muted text-xs">Self-reported</span>
+                      <span className="godhuli-muted text-xs">Self-reported</span>
                     </>}
                     {user.userId !== person.id && <details className="ml-auto text-sm">
-                      <summary className="gela-muted cursor-pointer px-2 py-2">Report</summary>
-                      <div className="gela-actions">
+                      <summary className="godhuli-muted cursor-pointer px-2 py-2">Report</summary>
+                      <div className="godhuli-actions">
                         <button className={quiet} onClick={() => startReport({ kind: "profile", id: person.id })}>Report profile</button>
                         {person.handle && <button className={quiet} onClick={() => startReport({ kind: "instagram", id: person.id })}>Report wrong handle</button>}
                       </div>
@@ -225,7 +225,7 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
           void run(async () => { await addComment({ postId: post._id, content: comment }); setComment(""); });
         }}>
           <input className={field} aria-label="Add a comment" placeholder="Ask about the plan" required maxLength={400} value={comment} onChange={(event) => setComment(event.target.value)} />
-          <button className={`${primary} gela-field-action`} disabled={busy}>Post</button>
+          <button className={`${primary} godhuli-field-action`} disabled={busy}>Post</button>
         </form>}
         {comments?.map((item) => <div className="break-words text-sm" key={item._id}>
           <strong>{item.author?.displayName ?? "Member"}</strong> {item.content}{" "}
@@ -235,8 +235,8 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
       </section>}
       </div>
       </>}
-      {optionsOpen && <GelaDialog title={post.isHost ? "Manage Adda" : "Adda options"} onClose={() => setOptionsOpen(false)}>
-        <div className="gela-action-list">
+      {optionsOpen && <GodhuliDialog title={post.isHost ? "Manage Adda" : "Adda options"} onClose={() => setOptionsOpen(false)}>
+        <div className="godhuli-action-list">
           {post.isHost && isOpen && <>
             <button onClick={() => { setOptionsOpen(false); onEdit(post); }}>Edit details</button>
             <button onClick={() => { setOptionsOpen(false); setDetailTab("people"); }}>Review join requests</button>
@@ -262,24 +262,24 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
             }}>{preferences.following ? "Turn off repeat alerts" : "Notify me about repeats"}</button>}
           {!post.isHost && post.canRepeat && !isOpen && post.canConfirmAttendance && !post.attended &&
             <button onClick={() => { setOptionsOpen(false); onRepeat(post); }}>Host next round</button>}
-          {post.isHost && isOpen ? <button className="gela-action-danger" onClick={() => {
+          {post.isHost && isOpen ? <button className="godhuli-action-danger" onClick={() => {
             setOptionsOpen(false);
             if (inProgress) setConfirmEnd(true); else setConfirm("cancel");
           }}>{inProgress ? "End Adda" : "Cancel Adda"}</button> : <>
-            {isOpen && (going || hasRequest) && <button className="gela-action-danger" onClick={() => {
+            {isOpen && (going || hasRequest) && <button className="godhuli-action-danger" onClick={() => {
               setOptionsOpen(false);
               void run(() => leave({ id: post._id }), going ? "You left the Adda." : "Request withdrawn.");
             }}>{going ? "Leave Adda" : "Withdraw request"}</button>}
             {user && !post.isHost && <button onClick={() => { setOptionsOpen(false); startReport({ kind: "adda" }); }}>Report Adda</button>}
-            {user && !post.isHost && post.author && <button className="gela-action-danger" onClick={() => {
+            {user && !post.isHost && post.author && <button className="godhuli-action-danger" onClick={() => {
               setOptionsOpen(false); setConfirm("block");
             }}>Block host</button>}
           </>}
         </div>
-      </GelaDialog>}
-      {sharing && <GelaDialog title="Share this Adda" onClose={() => setSharing(false)}>
+      </GodhuliDialog>}
+      {sharing && <GodhuliDialog title="Share this Adda" onClose={() => setSharing(false)}>
         <label>Adda link<input className={field} readOnly value={url.href} onFocus={(event) => event.target.select()} /></label>
-        <div className="gela-actions gela-dialog-actions">
+        <div className="godhuli-actions godhuli-dialog-actions">
           <button className={primary} onClick={() => void copyLink()}><Copy size={16} aria-hidden="true" />Copy link</button>
           <a className={quiet} href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} aria-hidden="true" />WhatsApp</a>
           {!!navigator.share && <button className={quiet} onClick={() => {
@@ -289,8 +289,8 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
           }}>More options</button>}
         </div>
         {shareError && <p role="alert" className="mt-2 text-sm text-rose-300">{shareError}</p>}
-      </GelaDialog>}
-      {extension !== null && <GelaDialog title="Extend Adda" onClose={() => { if (!busy) setExtension(null); }}>
+      </GodhuliDialog>}
+      {extension !== null && <GodhuliDialog title="Extend Adda" onClose={() => { if (!busy) setExtension(null); }}>
         <form className="space-y-3" onSubmit={async (event) => {
           event.preventDefault();
           setBusy(true);
@@ -302,8 +302,8 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
           } catch (error) { setExtensionError(message(error)); }
           finally { setBusy(false); }
         }}>
-          <p className="gela-muted">Current end time · {formatTime(post.endsAt)}</p>
-          <div className="gela-actions" role="group" aria-label="Quick extensions">
+          <p className="godhuli-muted">Current end time · {formatTime(post.endsAt)}</p>
+          <div className="godhuli-actions" role="group" aria-label="Quick extensions">
             <button className={quiet} type="button" onClick={() => setExtension(localInput(post.endsAt + 30 * 60_000))}>+30 minutes</button>
             <button className={quiet} type="button" onClick={() => setExtension(localInput(post.endsAt + 60 * 60_000))}>+1 hour</button>
           </div>
@@ -312,35 +312,35 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
               max={localInput(Date.now() + 30 * day)} value={extension} onChange={(event) => setExtension(event.target.value)} />
           </label>
           {extensionError && <p className="text-sm text-rose-300" role="alert">{extensionError}</p>}
-          <div className="gela-actions gela-dialog-actions">
+          <div className="godhuli-actions godhuli-dialog-actions">
             <button className={quiet} type="button" disabled={busy} onClick={() => setExtension(null)}>Back</button>
             <button className={primary} disabled={busy}>Extend Adda</button>
           </div>
         </form>
-      </GelaDialog>}
-      {confirmEnd && <GelaDialog title="End this Adda?" onClose={() => setConfirmEnd(false)}>
-        <p className="gela-muted">Guests will be notified. You can record game results right away, and guests can confirm attendance.</p>
-        <div className="gela-actions gela-dialog-actions">
+      </GodhuliDialog>}
+      {confirmEnd && <GodhuliDialog title="End this Adda?" onClose={() => setConfirmEnd(false)}>
+        <p className="godhuli-muted">Guests will be notified. You can record game results right away, and guests can confirm attendance.</p>
+        <div className="godhuli-actions godhuli-dialog-actions">
           <button className={quiet} onClick={() => setConfirmEnd(false)}>Keep going</button>
           <button className={primary} disabled={busy} onClick={() => {
             setConfirmEnd(false);
             void run(async () => { await end({ id: post._id }); setDetailTab("games"); }, "Adda ended.");
           }}>End Adda</button>
         </div>
-      </GelaDialog>}
-      {confirm && <GelaDialog title={confirm === "cancel" ? "Cancel this Adda?" : `Block ${post.author?.displayName ?? "this host"}?`} onClose={() => setConfirm(null)}>
-        <p className="gela-muted">{confirm === "cancel" ? "We’ll notify guests affected by the cancellation." : "Their Addas will be hidden from you. You can unblock them in Profile."}</p>
-        <div className="gela-actions gela-dialog-actions">
+      </GodhuliDialog>}
+      {confirm && <GodhuliDialog title={confirm === "cancel" ? "Cancel this Adda?" : `Block ${post.author?.displayName ?? "this host"}?`} onClose={() => setConfirm(null)}>
+        <p className="godhuli-muted">{confirm === "cancel" ? "We’ll notify guests affected by the cancellation." : "Their Addas will be hidden from you. You can unblock them in Profile."}</p>
+        <div className="godhuli-actions godhuli-dialog-actions">
           <button className={quiet} onClick={() => setConfirm(null)}>Go back</button>
-          <button className="gela-button gela-danger" disabled={busy} onClick={() => {
+          <button className="godhuli-button godhuli-danger" disabled={busy} onClick={() => {
             const author = post.author;
             if (confirm === "cancel") void run(() => cancel({ id: post._id }), "Adda cancelled.");
             else if (author) void run(() => block({ id: author._id, blocked: true }), "Host blocked.");
             setConfirm(null);
           }}>{confirm === "cancel" ? "Cancel Adda" : "Block host"}</button>
         </div>
-      </GelaDialog>}
-      {reporting && <GelaDialog title={reportTitle} onClose={() => setReporting(null)}><form className="space-y-3" onSubmit={async (event) => {
+      </GodhuliDialog>}
+      {reporting && <GodhuliDialog title={reportTitle} onClose={() => setReporting(null)}><form className="space-y-3" onSubmit={async (event) => {
         event.preventDefault();
         setBusy(true);
         setReportError("");
@@ -357,7 +357,7 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
         <label className="block">Details (optional)<textarea className={field} maxLength={800} value={details} onChange={(event) => setDetails(event.target.value)} /></label>
         {reportError && <p role="alert" className="text-sm text-rose-300">{reportError}</p>}
         <button className={primary} disabled={busy}>Send report</button>
-      </form></GelaDialog>}
+      </form></GodhuliDialog>}
     </article>
   );
 }

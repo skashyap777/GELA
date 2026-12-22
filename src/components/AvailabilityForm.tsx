@@ -48,7 +48,7 @@ export function AvailabilityForm({ now, onHost }: { now: number; onHost: (locali
           {signal?.mine && <button className={button} type="button" disabled={busy} onClick={() => void change(true)}>Clear</button>}
         </div>
       </form>
-      {!slot && <p className="gela-muted text-sm">Tonight’s windows have ended.</p>}
+      {!slot && <p className="godhuli-muted text-sm">Tonight’s windows have ended.</p>}
       {signal?.interest.map((item) => {
         const startHour = item.slot === "5–7 pm" ? 17 : item.slot === "7–9 pm" ? 19 : 21;
         const start = Math.max(localDay(now) + startHour * hour, now + 15 * 60_000);

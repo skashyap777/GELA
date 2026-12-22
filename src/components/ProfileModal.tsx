@@ -7,7 +7,7 @@ import { field, message, panel, primary, quiet } from "../lib/adda";
 import type { Member } from "../lib/adda";
 import { toast } from "sonner";
 import { normalizeInstagramHandle } from "../../shared/adda";
-import { GelaDialog } from "./GelaDialog";
+import { GodhuliDialog } from "./GodhuliDialog";
 
 export function ProfileModal({ user, setup = false, onClose, onDeleted, onSaved }: {
   user: Member; setup?: boolean; onClose: () => void; onDeleted?: () => void; onSaved?: () => void;
@@ -31,11 +31,11 @@ export function ProfileModal({ user, setup = false, onClose, onDeleted, onSaved 
 
   return (
     <section className={`${panel} space-y-5`} aria-labelledby="profile-title">
-      <div className="gela-profile-banner flex flex-wrap items-center gap-3">
+      <div className="godhuli-profile-banner flex flex-wrap items-center gap-3">
         <Avatar id={avatar} name={displayName} className="size-16 text-xl" />
         <div className="min-w-0">
           <h1 id="profile-title" className="break-words text-2xl font-extrabold">{setup ? "Set up your profile" : displayName.trim() || "Your profile"}</h1>
-          {setup && <p className="gela-muted text-sm">Choose the name and avatar other members will see.</p>}
+          {setup && <p className="godhuli-muted text-sm">Choose the name and avatar other members will see.</p>}
         </div>
       </div>
       <form className="space-y-5" onSubmit={async (event) => {
@@ -49,7 +49,7 @@ export function ProfileModal({ user, setup = false, onClose, onDeleted, onSaved 
         finally { setBusy(false); }
       }}>
         <label className="block">Display name<input className={field} required maxLength={48} value={displayName}
-          autoComplete="nickname" placeholder="Name shown on GELA" onChange={(event) => setDisplayName(event.target.value)} /></label>
+          autoComplete="nickname" placeholder="Name shown on Godhuli" onChange={(event) => setDisplayName(event.target.value)} /></label>
         <AvatarSelector selectedAvatar={avatar} onSelect={setAvatar} name={displayName} />
         {!setup && <div className="space-y-2">
           <label className="block">Instagram username (optional)
@@ -63,7 +63,7 @@ export function ProfileModal({ user, setup = false, onClose, onDeleted, onSaved 
           {instagramPreview && <InstagramChip handle={instagramPreview} preview />}
         </div>}
         {instagramPreview === null && <p role="alert" className="text-sm text-rose-300">Enter an Instagram username such as @your.handle.</p>}
-        <div className="gela-actions">
+        <div className="godhuli-actions">
           <button className={primary} disabled={busy || instagramPreview === null}>{busy ? "Saving…" : setup ? "Finish setup" : "Save profile"}</button>
           <button className={quiet} type="button" disabled={busy} onClick={onClose}>{setup ? "Sign out" : "Back to Discover"}</button>
         </div>
@@ -72,14 +72,14 @@ export function ProfileModal({ user, setup = false, onClose, onDeleted, onSaved 
         <AccountSecurity admin={user.isAdmin} />
         <button className={`${quiet} text-rose-200`} type="button" disabled={busy} onClick={() => { setDeleteError(""); setConfirmDelete(true); }}>Delete account</button>
       </div>}
-      {confirmDelete && <GelaDialog title="Delete your account?" onClose={() => setConfirmDelete(false)}>
-        <p className="gela-muted">This permanently deletes your profile and removes the Addas you hosted.</p>
+      {confirmDelete && <GodhuliDialog title="Delete your account?" onClose={() => setConfirmDelete(false)}>
+        <p className="godhuli-muted">This permanently deletes your profile and removes the Addas you hosted.</p>
         {deleteError && <p role="alert" className="mt-2 text-sm text-rose-300">{deleteError}</p>}
-        <div className="gela-actions gela-dialog-actions">
+        <div className="godhuli-actions godhuli-dialog-actions">
           <button className={quiet} type="button" onClick={() => setConfirmDelete(false)}>Keep account</button>
-          <button className="gela-button gela-danger" type="button" disabled={busy} onClick={() => void deleteAccount()}>{busy ? "Deleting…" : "Delete account"}</button>
+          <button className="godhuli-button godhuli-danger" type="button" disabled={busy} onClick={() => void deleteAccount()}>{busy ? "Deleting…" : "Delete account"}</button>
         </div>
-      </GelaDialog>}
+      </GodhuliDialog>}
     </section>
   );
 }
@@ -101,15 +101,15 @@ function AccountSecurity({ admin }: { admin: boolean }) {
     setCode("");
   }
 
-  return <div className="gela-actions mb-2">
+  return <div className="godhuli-actions mb-2">
     {!admin && <button type="button" className={quiet} onClick={() => setOpen(true)}>Set up recovery code</button>}
     <button type="button" className={quiet} onClick={async () => {
       try { await signOutOthers({}); toast.success("Signed out on other devices."); }
       catch (failure) { toast.error(message(failure)); }
     }}>Sign out other devices</button>
-    {open && <GelaDialog title="Account recovery" onClose={close}>
+    {open && <GodhuliDialog title="Account recovery" onClose={close}>
       {code ? <div className="space-y-3">
-        <p>Keep this one-time code somewhere private. GELA shows it only here.</p>
+        <p>Keep this one-time code somewhere private. Godhuli shows it only here.</p>
         <label className="block">Recovery code<input className={field} readOnly value={code} onFocus={(event) => event.target.select()} /></label>
         <button className={quiet} onClick={close}>Done</button>
       </div> : <form className="space-y-3" onSubmit={async (event) => {
@@ -129,6 +129,6 @@ function AccountSecurity({ admin }: { admin: boolean }) {
         {error && <p role="alert" className="text-rose-300">{error}</p>}
         <button className={primary} disabled={busy}>Generate code</button>
       </form>}
-    </GelaDialog>}
+    </GodhuliDialog>}
   </div>;
 }

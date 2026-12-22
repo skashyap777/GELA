@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { api } from "../../convex/_generated/api";
 import { button, field, message, panel, primary, quiet } from "../lib/adda";
 import type { Id } from "../../convex/_generated/dataModel";
-import { GelaDialog } from "./GelaDialog";
+import { GodhuliDialog } from "./GodhuliDialog";
 
 export function SuperAdminPanel({ now, admin = false, onOpenAdda, onOpenMember }: {
   now: number; admin?: boolean; onOpenAdda?: (id: Id<"posts">) => void; onOpenMember?: (id: Id<"users">) => void;
@@ -27,7 +27,7 @@ export function SuperAdminPanel({ now, admin = false, onOpenAdda, onOpenMember }
       </div>}
       <div className="space-y-2">
         <h3 className="font-semibold">Reports</h3>
-        <div className="gela-segments" role="group" aria-label="Report status">
+        <div className="godhuli-segments" role="group" aria-label="Report status">
           {([["open", "Open"], ["in_review", "In review"], ["resolved", "Resolved"]] as const).map(([value, label]) =>
             <button key={value} aria-pressed={state === value} onClick={() => setState(value)}>{label}</button>)}
         </div>
@@ -35,7 +35,7 @@ export function SuperAdminPanel({ now, admin = false, onOpenAdda, onOpenMember }
         {queue?.reports.map((item) => <article className="space-y-2 border-b border-white/15 pb-3" key={item._id}>
           <p className="break-words">{item.targetKind ?? "Adda"} · {item.category} · {item.preview}</p>
           {item.details && <p className="break-words text-sm text-slate-300">{item.details}</p>}
-          {item.outcome && <p className="gela-muted text-sm">{item.outcome}</p>}
+          {item.outcome && <p className="godhuli-muted text-sm">{item.outcome}</p>}
           <div className="flex flex-wrap gap-2">
             {onOpenAdda && <button className={quiet} onClick={() => onOpenAdda(item.postId)}>View Adda</button>}
             {onOpenMember && item.targetUserId && <button className={quiet} onClick={() => onOpenMember(item.targetUserId!)}>View member</button>}
@@ -51,7 +51,7 @@ export function SuperAdminPanel({ now, admin = false, onOpenAdda, onOpenMember }
           </div>
         </article>)}
       </div>
-      {hiding && <GelaDialog title={hiding.label} onClose={() => { if (!busy) setHiding(null); }}>
+      {hiding && <GodhuliDialog title={hiding.label} onClose={() => { if (!busy) setHiding(null); }}>
         <form className="space-y-3" onSubmit={async (event) => {
           event.preventDefault();
           setBusy(true);
@@ -60,12 +60,12 @@ export function SuperAdminPanel({ now, admin = false, onOpenAdda, onOpenMember }
           catch (failure) { setError(message(failure)); }
           finally { setBusy(false); }
         }}>
-          <p className="gela-muted">This action resolves the report and removes the selected item if it’s still available.</p>
+          <p className="godhuli-muted">This action resolves the report and removes the selected item if it’s still available.</p>
           {admin && <label>Reason<textarea className={field} required maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} /></label>}
           {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
           <button className={primary} disabled={busy || (admin && !reason.trim())}>{hiding.label} and resolve</button>
         </form>
-      </GelaDialog>}
+      </GodhuliDialog>}
       <div className="space-y-2">
         <h3 className="font-semibold">Feedback</h3>
         {queue?.feedback.length === 0 && <p>No unread feedback.</p>}

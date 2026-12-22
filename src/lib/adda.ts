@@ -5,11 +5,11 @@ import { day } from "../../shared/adda";
 
 export type Adda = NonNullable<FunctionReturnType<typeof api.posts.getPost>>;
 export type Member = NonNullable<FunctionReturnType<typeof api.auth.loggedInUser>>;
-export const button = "gela-button";
-export const primary = "gela-button gela-primary";
-export const quiet = "gela-button gela-quiet";
-export const field = "gela-field";
-export const panel = "gela-panel";
+export const button = "godhuli-button";
+export const primary = "godhuli-button godhuli-primary";
+export const quiet = "godhuli-button godhuli-quiet";
+export const field = "godhuli-field";
+export const panel = "godhuli-panel";
 
 export function message(error: unknown) {
   return error instanceof ConvexError && typeof error.data === "string" ? error.data : "Something went wrong. Please try again.";
@@ -39,13 +39,13 @@ export function downloadAddaCalendar(post: Adda) {
   const date = (value: number) => new Date(value).toISOString().replace(/[-:]|\.\d{3}/g, "");
   const clean = (value: string) => value.replace(/\\/g, "\\\\").replace(/[;,]/g, "\\$&").replace(/\r\n?|\n/g, "\\n");
   const contents = [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//GELA//Addas//EN", "BEGIN:VEVENT",
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Godhuli//Addas//EN", "BEGIN:VEVENT",
     `UID:${post._id}@gela`, `DTSTAMP:${date(Date.now())}`, `DTSTART:${date(post.scheduledTime)}`, `DTEND:${date(post.endsAt)}`,
     `SUMMARY:${clean(`${post.activity} in ${post.location}`)}`, `LOCATION:${clean(post.meetingSpot ?? post.location)}`,
     `URL:${addaUrl(post._id).href}`, "END:VEVENT", "END:VCALENDAR", "",
   ].join("\r\n");
   const link = document.createElement("a");
   link.href = `data:text/calendar;charset=utf-8,${encodeURIComponent(contents)}`;
-  link.download = "gela-adda.ics";
+  link.download = "godhuli-adda.ics";
   link.click();
 }

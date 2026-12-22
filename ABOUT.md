@@ -1,13 +1,13 @@
-# GELA · Guwahati Evening Local Adda
+# Godhuli · Evening hangouts in Guwahati
 
-GELA is a local meetup website for Guwahati. It helps people find or organize an **adda**, an informal get-together for things like chai, food, a walk, or a conversation. Every plan starts with the question on the home screen, **“Aji kot adda?”** Where are we hanging out today?
+Godhuli is a local meetup website for Guwahati. **Godhulir Adda** means an evening hangout. It helps people find or organize an **adda**, an informal get-together for things like chai, food, a walk, or a conversation. Every plan starts with the question on the home screen, **“Aji kot adda?”** Where are we hanging out today?
 
-[Open the live GELA website](https://gela67.vercel.app/)
+[Open the live Godhuli website](https://godhuli67.vercel.app/)
 
 ## Get started
 
-1. Open GELA to browse the **Discover** feed.
-2. Browse public plans as a guest. To host, request a spot, comment, or send feedback, select **Sign in** and use your GELA username and password. Choose **Create an account** if you are new.
+1. Open Godhuli to browse the **Discover** feed.
+2. Browse public plans as a guest. To host, request a spot, comment, or send feedback, select **Sign in** and use your Godhuli username and password. Choose **Create an account** if you are new.
 3. After creating an account, choose your display name and avatar. Your sign-in username stays private. You can edit your profile anytime and optionally share an Instagram handle with the host and approved attendees under **Who’s going**.
 
 ## Find and join an Adda
@@ -36,7 +36,7 @@ For example, you could post a Saturday chai meetup in Uzan Bazaar at 6:30 pm and
 
 ## Good to know
 
-- **I’m free tonight** lets you share a locality, activity, and evening time window. When enough people express the same interest, GELA suggests hosting an Adda and shows the group count without names.
+- **I’m free tonight** lets you share a locality, activity, and evening time window. When enough people express the same interest, Godhuli suggests hosting an Adda and shows the group count without names.
 - Check **Notifications** for join decisions, plan changes, and reminders. Enable relevant local alerts from your profile.
 - Confirm attendance with **I went** after an Adda you joined. Use **Feedback** to report something broken or suggest an improvement.
 - For a first meetup, choose a public place. Keep home addresses and personal contact details out of public posts and comments.

@@ -322,7 +322,7 @@ describe("Adda lifecycle and access", () => {
     const host = await member("host");
     const guest = await member("guest");
     const moderator = await member("moderator");
-    vi.stubEnv("GELA_MODERATOR_USER_IDS", moderator.id);
+    vi.stubEnv("GODHULI_MODERATOR_USER_IDS", moderator.id);
     try {
       const id = await host.client.mutation(api.posts.createPost, details);
       await expect(guest.client.mutation(api.posts.setPreference, { postId: id, kind: "follow", enabled: true }))

@@ -1,5 +1,5 @@
 // src/utils/wcag-compliance.ts
-// WCAG 2.1 AA Compliance Guide for GELA
+// WCAG 2.1 AA Compliance Guide for Godhuli
 
 /*
  * WCAG 2.1 AA Compliance Checklist:

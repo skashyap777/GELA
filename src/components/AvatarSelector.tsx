@@ -14,9 +14,9 @@ export function Avatar({ id, name, className = "size-9" }: { id?: string; name: 
   const tile = index < 0 ? 1 : index;
   const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => [...part][0] ?? "").join("");
   return (
-    <span aria-hidden="true" className={`gela-avatar inline-grid shrink-0 place-items-center rounded-full font-bold uppercase ${className}`}>
+    <span aria-hidden="true" className={`godhuli-avatar inline-grid shrink-0 place-items-center rounded-full font-bold uppercase ${className}`}>
       {initials || "G"}
-      <span className="gela-avatar-art" style={{
+      <span className="godhuli-avatar-art" style={{
         backgroundImage: `url("${avatarSheet}")`,
         backgroundPosition: `${(tile % 4) * 100 / 3}% ${Math.floor(tile / 4) * 100 / 3}%`,
       }} />
@@ -24,19 +24,19 @@ export function Avatar({ id, name, className = "size-9" }: { id?: string; name: 
   );
 }
 
-export function AvatarSelector({ selectedAvatar, onSelect, name = "GELA" }: {
+export function AvatarSelector({ selectedAvatar, onSelect, name = "Godhuli" }: {
   selectedAvatar: string; onSelect: (avatar: string) => void; name?: string;
 }) {
   return (
-    <fieldset className="gela-avatar-picker min-w-0">
+    <fieldset className="godhuli-avatar-picker min-w-0">
       <legend className="mb-2 font-semibold">Choose an avatar</legend>
-      <div className="gela-avatar-grid">
+      <div className="godhuli-avatar-grid">
         {avatars.map(([id, expression]) => (
           <button type="button" key={id} aria-label={expression} title={expression}
             aria-pressed={selectedAvatar === id} onClick={() => onSelect(id)}
-            className="gela-avatar-option">
+            className="godhuli-avatar-option">
             <Avatar id={id} name={name} className="size-10 text-xs" />
-            {selectedAvatar === id && <span className="gela-avatar-check"><Check size={12} aria-hidden="true" /></span>}
+            {selectedAvatar === id && <span className="godhuli-avatar-check"><Check size={12} aria-hidden="true" /></span>}
           </button>
         ))}
       </div>

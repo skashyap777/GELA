@@ -3,7 +3,7 @@ import { convexAuth } from "@convex-dev/auth/server";
 import { ConvexError } from "convex/values";
 import { query, type MutationCtx } from "./_generated/server";
 import type { DataModel } from "./_generated/dataModel";
-import { adminVerifiedUntil, isAdmin, isModerator, needsProfileSetup, viewer } from "./identity";
+import { adminTotpSecret, adminVerifiedUntil, isAdmin, isModerator, needsProfileSetup, viewer } from "./identity";
 import { inviteDigest } from "./invites";
 
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
@@ -55,7 +55,7 @@ export const loggedInUser = query({
       avatar: account.avatar ?? "boy1",
       isModerator: isModerator(account),
       isAdmin: isAdmin(account),
-      adminMfaConfigured: isAdmin(account) && !!process.env.GELA_ADMIN_TOTP_SECRET?.trim(),
+      adminMfaConfigured: isAdmin(account) && !!adminTotpSecret(),
       adminVerifiedUntil: isAdmin(account) ? await adminVerifiedUntil(ctx, account) : null,
       alertLocality: account.alertLocality,
       alertActivity: account.alertActivity,

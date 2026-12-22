@@ -18,11 +18,11 @@ import { FeedbackForm } from "./FeedbackForm";
 import { AvailabilityForm } from "./AvailabilityForm";
 import { localityDistance } from "../lib/localityDistance";
 import { journalPhotoUrl } from "../lib/addaPhotos";
-import { GelaDialog } from "./GelaDialog";
+import { GodhuliDialog } from "./GodhuliDialog";
 
 type Section = "discover" | "mine" | "profile" | "feedback" | "admin" | "moderate" | "availability";
 type FeedTime = "soon" | "tonight" | "weekend" | "all";
-const discoveryKey = "gela:discover";
+const discoveryKey = "godhuli:discover";
 
 function readDiscovery(): { view?: AddaView; time?: FeedTime; locality?: string; activity?: string } {
   try { return JSON.parse(sessionStorage.getItem(discoveryKey) ?? "{}") ?? {}; }
@@ -30,7 +30,7 @@ function readDiscovery(): { view?: AddaView; time?: FeedTime; locality?: string;
 }
 
 function LifecycleTabs({ view, onChange, label }: { view: AddaView; onChange: (view: AddaView) => void; label: string }) {
-  return <div className="gela-view-tabs" role="group" aria-label={label}>
+  return <div className="godhuli-view-tabs" role="group" aria-label={label}>
     {addaViews.slice(0, 3).map(([value, text]) => <button key={value} aria-pressed={view === value} onClick={() => onChange(value)}>
       {value === "ongoing" ? "Live now" : text}
     </button>)}
@@ -54,7 +54,7 @@ function MemberSettings({ user }: { user: Member }) {
     finally { setBusy(false); }
   }
   return (
-    <details className={`${panel} gela-settings-disclosure`}>
+    <details className={`${panel} godhuli-settings-disclosure`}>
       <summary className="text-lg font-semibold">Notifications and blocked hosts</summary>
       <div className="mt-4 space-y-4">
       <p className="text-sm text-slate-300">Opt in to in-app alerts for one activity in one locality.</p>
@@ -67,7 +67,7 @@ function MemberSettings({ user }: { user: Member }) {
             <option value="">Choose activity</option>{activities.map((item) => <option key={item}>{item}</option>)}
           </select></label>
         </div>
-        <div className="gela-actions">
+        <div className="godhuli-actions">
           <button className={primary} disabled={busy}>Save alerts</button>
           {user.alertLocality && <button className={quiet} type="button" disabled={busy} onClick={() => void change(true)}>Turn off</button>}
         </div>
@@ -165,44 +165,44 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
   const signupView = activeView === "open" || activeView === "closed";
   const dateFiltered = section === "discover" && activeView === "upcoming" && time !== "all";
   const filterCount = Number(Boolean(locality)) + Number(Boolean(activity)) + Number(signupView) + Number(dateFiltered);
-  const filterButton = <button className="gela-button gela-filter-trigger" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
-    <SlidersHorizontal size={17} aria-hidden="true" />Filters{filterCount > 0 && <span className="gela-filter-count">{filterCount}</span>}
+  const filterButton = <button className="godhuli-button godhuli-filter-trigger" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
+    <SlidersHorizontal size={17} aria-hidden="true" />Filters{filterCount > 0 && <span className="godhuli-filter-count">{filterCount}</span>}
   </button>;
-  const filterSummary = filterCount > 0 && <div className="gela-active-filters" aria-label="Active filters">
+  const filterSummary = filterCount > 0 && <div className="godhuli-active-filters" aria-label="Active filters">
     {signupView && <button className={quiet} onClick={() => setActiveView("upcoming")}>{activeView === "open" ? "Open for signups" : "Signups closed"} <span aria-hidden="true">×</span></button>}
     {dateFiltered && <button className={quiet} onClick={() => setTime("all")}>{time === "soon" ? "Happening soon" : time === "tonight" ? "Tonight" : "This weekend"} <span aria-hidden="true">×</span></button>}
     {locality && <button className={quiet} onClick={() => setLocality("")} aria-label={`Clear locality filter: ${locality}`}>{locality} <span aria-hidden="true">×</span></button>}
     {activity && <button className={quiet} onClick={() => setActivity("")} aria-label={`Clear activity filter: ${activity}`}>{activity} <span aria-hidden="true">×</span></button>}
   </div>;
   const navigation = <>
-    <button className="gela-nav-button" aria-current={current("discover")} onClick={() => goTo("discover")}><Compass size={19} aria-hidden="true" />Discover</button>
-    <button className="gela-nav-button" aria-current={current("mine")} onClick={() => membersOnly("mine")}><CalendarDays size={19} aria-hidden="true" />My Addas</button>
-    <button className="gela-nav-button" onClick={hostAdda}><Plus size={20} aria-hidden="true" />Host</button>
-    <button className="gela-nav-button" aria-current={current("profile")} onClick={() => membersOnly("profile")}><UserRound size={19} aria-hidden="true" />{user ? "Profile" : "Sign in"}</button>
+    <button className="godhuli-nav-button" aria-current={current("discover")} onClick={() => goTo("discover")}><Compass size={19} aria-hidden="true" />Discover</button>
+    <button className="godhuli-nav-button" aria-current={current("mine")} onClick={() => membersOnly("mine")}><CalendarDays size={19} aria-hidden="true" />My Addas</button>
+    <button className="godhuli-nav-button" onClick={hostAdda}><Plus size={20} aria-hidden="true" />Host</button>
+    <button className="godhuli-nav-button" aria-current={current("profile")} onClick={() => membersOnly("profile")}><UserRound size={19} aria-hidden="true" />{user ? "Profile" : "Sign in"}</button>
   </>;
 
   return (
     <>
-      <header className="gela-header sticky top-0 z-30">
+      <header className="godhuli-header sticky top-0 z-30">
         <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
-          <button className="gela-brand" aria-label="GELA home" onClick={() => goTo("discover")}><span className="gela-mark"><MapPin size={21} aria-hidden="true" /></span>GELA</button>
+          <button className="godhuli-brand" aria-label="Godhuli home" onClick={() => goTo("discover")}><span className="godhuli-mark"><MapPin size={21} aria-hidden="true" /></span>Godhuli</button>
           <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">{navigation}</nav>
           <div className="flex items-center gap-1">
             {user && <NotificationBell onOpen={(id) => { setMenuOpen(false); setDraft(null); onOpen(id); }} />}
             <button type="button" aria-label="Open options" aria-haspopup="dialog"
-              className="gela-icon-button" onClick={() => setMenuOpen(true)}><Menu size={21} aria-hidden="true" /></button>
+              className="godhuli-icon-button" onClick={() => setMenuOpen(true)}><Menu size={21} aria-hidden="true" /></button>
           </div>
-          {menuOpen && <GelaDialog title="GELA menu" onClose={() => setMenuOpen(false)}><div className="gela-dialog-list">
-            <button className="gela-nav-button justify-start" onClick={() => membersOnly("availability")}><Moon size={18} aria-hidden="true" />I’m free tonight</button>
-            <button className="gela-nav-button justify-start" onClick={() => membersOnly("feedback")}><MessageSquare size={18} aria-hidden="true" />Feedback</button>
-            {user?.isAdmin ? <button className="gela-nav-button justify-start" onClick={() => goTo("admin")}><Shield size={18} aria-hidden="true" />Admin</button>
-              : user?.isModerator && <button className="gela-nav-button justify-start" onClick={() => goTo("moderate")}><Shield size={18} aria-hidden="true" />Moderation</button>}
-            {user && <button className="gela-nav-button justify-start" onClick={() => { goTo("discover"); onSignOut(); }}><Avatar id={user.avatar} name={user.displayName} className="size-6 text-[10px]" />Sign out</button>}
-          </div></GelaDialog>}
+          {menuOpen && <GodhuliDialog title="Godhuli menu" onClose={() => setMenuOpen(false)}><div className="godhuli-dialog-list">
+            <button className="godhuli-nav-button justify-start" onClick={() => membersOnly("availability")}><Moon size={18} aria-hidden="true" />I’m free tonight</button>
+            <button className="godhuli-nav-button justify-start" onClick={() => membersOnly("feedback")}><MessageSquare size={18} aria-hidden="true" />Feedback</button>
+            {user?.isAdmin ? <button className="godhuli-nav-button justify-start" onClick={() => goTo("admin")}><Shield size={18} aria-hidden="true" />Admin</button>
+              : user?.isModerator && <button className="godhuli-nav-button justify-start" onClick={() => goTo("moderate")}><Shield size={18} aria-hidden="true" />Moderation</button>}
+            {user && <button className="godhuli-nav-button justify-start" onClick={() => { goTo("discover"); onSignOut(); }}><Avatar id={user.avatar} name={user.displayName} className="size-6 text-[10px]" />Sign out</button>}
+          </div></GodhuliDialog>}
         </div>
       </header>
-      <nav className="gela-mobile-nav" aria-label="Mobile navigation">{navigation}</nav>
-      <main className="gela-shell relative mx-auto max-w-5xl space-y-5 px-4 pt-5 sm:px-6 sm:pt-8">
+      <nav className="godhuli-mobile-nav" aria-label="Mobile navigation">{navigation}</nav>
+      <main className="godhuli-shell relative mx-auto max-w-5xl space-y-5 px-4 pt-5 sm:px-6 sm:pt-8">
 
       {draft && user ? <PostComposer key={draft.mode === "new" ? "new" : draft.mode + draft.adda._id} draft={draft} userId={user.userId}
         onClose={() => setDraft(null)} onSaved={(id) => { setDraft(null); onOpen(id); }} />
@@ -210,14 +210,14 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
           <button className={quiet} onClick={() => onOpen(null)}><ArrowLeft size={17} aria-hidden="true" />Back to Addas</button>
           {detail === undefined ? <p role="status">Loading Adda…</p> : detail ? card(detail, true) : <p>This Adda is unavailable.</p>}
         </> : section === "mine" ? <section className="space-y-4">
-          <div className="gela-section-heading">
-            <h1 className="gela-page-title">{mineTab === "saved" ? "Shortlist" : "My Addas"}</h1>
+          <div className="godhuli-section-heading">
+            <h1 className="godhuli-page-title">{mineTab === "saved" ? "Shortlist" : "My Addas"}</h1>
             <button className={quiet} onClick={() => setMineTab(mineTab === "plans" ? "saved" : "plans")}>
               {mineTab === "saved" ? "Back to My Addas" : "Shortlist"}
             </button>
           </div>
           {mineTab === "plans" ? <>
-            <div className="gela-browse-controls"><LifecycleTabs label="My Addas status" view={mineView} onChange={setMineView} />{filterButton}</div>
+            <div className="godhuli-browse-controls"><LifecycleTabs label="My Addas status" view={mineView} onChange={setMineView} />{filterButton}</div>
             {filterSummary}
             {mineGroups.every(({ query }) => query.status === "Exhausted" && !query.results.length) && <p>No plans in this view.</p>}
             {mineGroups.filter(({ query }) => query.results.length || query.status !== "Exhausted").map(({ title, query }) => <section className="space-y-2" key={title}>
@@ -233,7 +233,7 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
             {saved?.length === 0 && <p>Save an Adda to keep it on your shortlist.</p>}
             {saved?.map((post) => card(post))}
           </>}
-        </section> : section === "profile" && user ? <div className="gela-enter grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        </section> : section === "profile" && user ? <div className="godhuli-enter grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <ProfileModal user={user} onClose={() => goTo("discover")} onDeleted={onSignOut} />
           <MemberSettings user={user} />
         </div> : section === "feedback" && user ? <FeedbackForm onClose={() => goTo("discover")} />
@@ -241,38 +241,39 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
           : section === "moderate" && user?.isModerator ? <SuperAdminPanel now={now} />
           : section === "availability" && user ? <AvailabilityForm now={now}
             onHost={(locality, activity, start, content) => setDraft({ mode: "new", locality, activity, start, content })} />
-          : <section className="gela-enter space-y-5" aria-labelledby="discover-title">
-            <div className="gela-hero">
-              <img src={journalPhotoUrl("hero")} alt="" className="gela-hero-photo" fetchPriority="high" />
-              <div className="gela-hero-copy">
-                <p className="gela-local-label"><MapPin size={15} aria-hidden="true" />Guwahati</p>
+          : <section className="godhuli-enter space-y-5" aria-labelledby="discover-title">
+            <div className="godhuli-hero">
+              <img src={journalPhotoUrl("hero")} alt="" className="godhuli-hero-photo" fetchPriority="high" />
+              <div className="godhuli-hero-copy">
+                <p className="godhuli-local-label"><MapPin size={15} aria-hidden="true" />Guwahati</p>
                 <h1 id="discover-title">Aji kot adda?</h1>
-                <div className="gela-actions gela-hero-actions">
+                <p>Godhulir Adda · Evening hangouts in Guwahati</p>
+                <div className="godhuli-actions godhuli-hero-actions">
                   <button className={primary} onClick={() => membersOnly("availability")}><Moon size={16} aria-hidden="true" />I’m free tonight</button>
                 </div>
               </div>
             </div>
             <div className="space-y-3">
-              <h2 className="gela-page-title">Discover</h2>
-              <div className="gela-browse-controls"><LifecycleTabs label="Discover status" view={discoverView} onChange={setDiscoverView} />{filterButton}</div>
+              <h2 className="godhuli-page-title">Discover</h2>
+              <div className="godhuli-browse-controls"><LifecycleTabs label="Discover status" view={discoverView} onChange={setDiscoverView} />{filterButton}</div>
               {filterSummary}
             </div>
             {feed.status === "LoadingFirstPage" && <p role="status">Loading Addas…</p>}
             {feed.status === "Exhausted" && !feed.results.length &&
               <div className={`${panel} space-y-2`}><p>No Addas match these filters.</p>
-                <div className="gela-actions">
+                <div className="godhuli-actions">
                   {discoverView === "upcoming" && time !== "weekend" && <button className={button} onClick={() => setTime("weekend")}>See this weekend</button>}
                   <button className={quiet} onClick={() => membersOnly("availability")}>I’m free tonight</button>
                 </div>
               </div>}
-            <div className="gela-feed-grid">
+            <div className="godhuli-feed-grid">
               {feed.results.map((post) => card(post))}
             </div>
             {feed.status === "CanLoadMore" && <button className={button} onClick={() => feed.loadMore(16)}>Load more</button>}
             {feed.status === "LoadingMore" && <p role="status">Loading more…</p>}
           </section>}
       </main>
-      {filtersOpen && <GelaDialog title="Filter Addas" onClose={() => setFiltersOpen(false)}>
+      {filtersOpen && <GodhuliDialog title="Filter Addas" onClose={() => setFiltersOpen(false)}>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="min-w-0 text-sm">Signups<select className={field} value={signupView ? activeView : ""} onChange={(event) => {
             const value = event.target.value;
@@ -290,12 +291,12 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
             <option value="">All activities</option>{activities.map((item) => <option key={item}>{item}</option>)}
           </select></label>
         </div>
-        <div className="gela-actions gela-dialog-actions">
+        <div className="godhuli-actions godhuli-dialog-actions">
           {!coordinates && <button className={quiet} onClick={showDistances}><Radar size={16} aria-hidden="true" />Show distances</button>}
           {filterCount > 0 && <button className={quiet} onClick={() => { setActivity(""); setLocality(""); setTime("all"); if (signupView) setActiveView("upcoming"); }}>Reset</button>}
           <button className={primary} onClick={() => setFiltersOpen(false)}>Done</button>
         </div>
-      </GelaDialog>}
+      </GodhuliDialog>}
     </>
   );
 }
