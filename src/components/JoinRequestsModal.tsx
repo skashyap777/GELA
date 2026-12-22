@@ -14,9 +14,9 @@ export function JoinRequestsModal({ postId, full, signupsOpen }: { postId: Id<"p
       {requests === undefined && <p role="status">Loading requests…</p>}
       {requests?.length === 0 && <p className="text-sm text-slate-300">No requests to review.</p>}
       {requests?.map((request) => (
-        <div className="flex flex-wrap items-center justify-between gap-2" key={request.id}>
-          <p>{request.requester?.displayName ?? "Member"}{request.status === "waitlisted" ? " · Waitlisted" : ""}</p>
-          <div className="flex gap-2">
+        <div className="godhuli-request-row" key={request.id}>
+          <p className="min-w-0 break-words">{request.requester?.displayName ?? "Member"}{request.status === "waitlisted" ? " · Waitlisted" : ""}</p>
+          <div className="godhuli-actions">
             <button className={primary} disabled={full} onClick={() => void respond({ requestId: request.id, response: "approved" }).catch((error) => toast.error(message(error)))}>Approve</button>
             <button className={button} onClick={() => void respond({ requestId: request.id, response: "rejected" }).catch((error) => toast.error(message(error)))}>Decline</button>
           </div>

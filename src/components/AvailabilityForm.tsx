@@ -27,8 +27,8 @@ export function AvailabilityForm({ now, onHost }: { now: number; onHost: (locali
   }
 
   return (
-    <section className={`${panel} space-y-3`} aria-labelledby="availability-title">
-      <h2 id="availability-title" className="text-lg font-semibold">I’m free tonight</h2>
+    <section className={`${panel} godhuli-section-stack`} aria-labelledby="availability-title">
+      <h1 id="availability-title" className="godhuli-page-title">Tonight</h1>
       <p className="text-sm text-slate-300">Pick an activity, area, and time. Others see a group count when enough people are interested.</p>
       {signal?.mine && <p className="text-sm text-cyan-200">Your signal: {signal.mine.activity} in {signal.mine.locality}, {signal.mine.slot} IST.</p>}
       <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void change(false); }}>
@@ -43,7 +43,7 @@ export function AvailabilityForm({ now, onHost }: { now: number; onHost: (locali
             {openSlots.map(({ label }) => <option key={label}>{label}</option>)}
           </select></label>
         </div>
-        <div className="flex gap-2">
+        <div className="godhuli-actions">
           <button className={primary} disabled={busy || !slot}>Save availability</button>
           {signal?.mine && <button className={button} type="button" disabled={busy} onClick={() => void change(true)}>Clear</button>}
         </div>

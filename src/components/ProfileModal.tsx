@@ -10,7 +10,7 @@ import { normalizeInstagramHandle } from "../../shared/adda";
 import { GodhuliDialog } from "./GodhuliDialog";
 
 export function ProfileModal({ user, setup = false, onClose, onDeleted, onSaved }: {
-  user: Member; setup?: boolean; onClose: () => void; onDeleted?: () => void; onSaved?: () => void;
+  user: Member; setup?: boolean; onClose?: () => void; onDeleted?: () => void; onSaved?: () => void;
 }) {
   const [displayName, setDisplayName] = useState(user.displayName);
   const [avatar, setAvatar] = useState(user.avatar);
@@ -30,7 +30,7 @@ export function ProfileModal({ user, setup = false, onClose, onDeleted, onSaved 
   }
 
   return (
-    <section className={`${panel} space-y-5`} aria-labelledby="profile-title">
+    <section className={`${panel} godhuli-section-stack`} aria-labelledby="profile-title">
       <div className="godhuli-profile-banner flex flex-wrap items-center gap-3">
         <Avatar id={avatar} name={displayName} className="size-16 text-xl" />
         <div className="min-w-0">
@@ -38,7 +38,7 @@ export function ProfileModal({ user, setup = false, onClose, onDeleted, onSaved 
           {setup && <p className="godhuli-muted text-sm">Choose the name and avatar other members will see.</p>}
         </div>
       </div>
-      <form className="space-y-5" onSubmit={async (event) => {
+      <form className="godhuli-section-stack" onSubmit={async (event) => {
         event.preventDefault();
         setBusy(true);
         try {
@@ -65,7 +65,7 @@ export function ProfileModal({ user, setup = false, onClose, onDeleted, onSaved 
         {instagramPreview === null && <p role="alert" className="text-sm text-rose-300">Enter an Instagram username such as @your.handle.</p>}
         <div className="godhuli-actions">
           <button className={primary} disabled={busy || instagramPreview === null}>{busy ? "Saving…" : setup ? "Finish setup" : "Save profile"}</button>
-          <button className={quiet} type="button" disabled={busy} onClick={onClose}>{setup ? "Sign out" : "Back to Discover"}</button>
+          {setup && onClose && <button className={quiet} type="button" disabled={busy} onClick={onClose}>Sign out</button>}
         </div>
       </form>
       {!setup && <div className="border-t border-white/10 pt-3">

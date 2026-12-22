@@ -26,7 +26,7 @@ const templates = [
 type StoredDraft = { activity?: string; locality?: string; content?: string; privateSpot?: boolean; cost?: string;
   capacity?: string; soloWelcome?: boolean; beginnerFriendly?: boolean; when?: string; until?: string };
 
-export function PostComposer({ draft, userId, onClose, onSaved }: { draft: Draft; userId: string; onClose: () => void; onSaved: (id: string) => void }) {
+export function PostComposer({ draft, userId, onSaved }: { draft: Draft; userId: string; onSaved: (id: string) => void }) {
   const source = draft.mode === "new" ? null : draft.adda;
   const key = `godhuli-draft:${userId}:${draft.mode}:${source?._id ?? (draft.mode === "new" ? draft.start ?? "" : "")}`;
   const [stored] = useState<StoredDraft>(() => {
@@ -94,7 +94,7 @@ export function PostComposer({ draft, userId, onClose, onSaved }: { draft: Draft
     <section className={panel} aria-labelledby="composer-title">
       <h1 id="composer-title" className="godhuli-page-title mb-4">{draft.mode === "edit" ? "Edit Adda" : draft.mode === "repeat" ? "Host again" : "Host an Adda"}</h1>
       {draft.mode === "repeat" && <p className="godhuli-muted mb-4">This meetup keeps the same game scorebook. Set a new time and meeting spot.</p>}
-      <form className="space-y-4" onSubmit={(event) => {
+      <form className="godhuli-section-stack" onSubmit={(event) => {
         event.preventDefault();
         if (!Number.isFinite(endsAt) || endsAt <= scheduledTime) {
           setError("Choose an end time after the start.");
@@ -153,7 +153,6 @@ export function PostComposer({ draft, userId, onClose, onSaved }: { draft: Draft
         </div>
         <div className="godhuli-actions">
           <button className={primary} disabled={busy}>Preview Adda</button>
-          <button className={quiet} type="button" onClick={onClose}>Close</button>
         </div>
         {!preview && error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       </form>

@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import { ArrowLeft, Eye, EyeOff } from "lucide-react";
-import { button, field, panel, primary } from "../lib/adda";
+import { Eye, EyeOff } from "lucide-react";
+import { field, panel, primary, quiet } from "../lib/adda";
+import { BackButton } from "./BackButton";
 
 export function AuthFlow({ onBack }: { onBack: () => void }) {
   const { signIn } = useAuthActions();
@@ -15,11 +16,13 @@ export function AuthFlow({ onBack }: { onBack: () => void }) {
   const [notice, setNotice] = useState("");
 
   return (
-    <main className="godhuli-enter mx-auto max-w-md px-4 py-8 sm:py-16">
-      <button className={`${button} mb-4`} type="button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Back to Addas</button>
-      <div className={`${panel} space-y-5`}>
-        <div className="space-y-3">
-          <img className="godhuli-mark" src={`${import.meta.env.BASE_URL}godhuli-mark.png`} alt="" width={42} height={42} />
+    <main className="godhuli-enter godhuli-auth">
+      <div className={`${panel} godhuli-section-stack`}>
+        <div className="godhuli-section-stack">
+          <div className="godhuli-section-heading">
+            <BackButton label="Back to Addas" onClick={onBack} />
+            <img className="godhuli-mark" src={`${import.meta.env.BASE_URL}godhuli-mark.png`} alt="" width={42} height={42} />
+          </div>
           <h1 className="godhuli-page-title">{flow === "signIn" ? "Sign in to Godhuli" : flow === "recover" ? "Recover your account" : "Create a Godhuli account"}</h1>
         </div>
         <form key={flow} className="space-y-4" onSubmit={async (event) => {
@@ -76,12 +79,12 @@ export function AuthFlow({ onBack }: { onBack: () => void }) {
           <button className={`${primary} w-full`} disabled={busy}>{busy ? "Please wait…" : flow === "recover" ? "Reset password" : flow === "signIn" ? "Sign in" : "Create account"}</button>
         </form>
         <div className="flex flex-wrap gap-2">
-          <button className={button} type="button" disabled={busy} onClick={() => {
+          <button className={quiet} type="button" disabled={busy} onClick={() => {
             setError("");
             setShowPassword(false);
             setFlow(flow === "signIn" ? "signUp" : "signIn");
           }}>{flow === "signIn" ? "Create an account" : "Back to sign in"}</button>
-          {flow === "signIn" && <button className={button} type="button" onClick={() => { setError(""); setNotice(""); setShowPassword(false); setFlow("recover"); }}>Use a recovery code</button>}
+          {flow === "signIn" && <button className={quiet} type="button" onClick={() => { setError(""); setNotice(""); setShowPassword(false); setFlow("recover"); }}>Use a recovery code</button>}
         </div>
       </div>
     </main>

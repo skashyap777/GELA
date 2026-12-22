@@ -34,7 +34,7 @@ export function AdminPanel({ user, now, onCreateAdda, onViewAdda }: {
       catch (failure) { setError(message(failure)); }
       finally { setBusy(false); }
     }}>
-      <h1 className="text-2xl font-bold">Unlock Admin</h1>
+      <h1 className="godhuli-page-title">Unlock Admin</h1>
       <label className="block">Authenticator code<input className={field} value={otp} onChange={(event) => setOtp(event.target.value)}
         inputMode="numeric" autoComplete="one-time-code" minLength={6} maxLength={6} pattern="[0-9]{6}" required /></label>
       {error && <p role="alert" className="text-rose-300">{error}</p>}

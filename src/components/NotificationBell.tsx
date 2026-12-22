@@ -11,14 +11,14 @@ export function NotificationBell({ onOpen }: { onOpen: (id: string) => void }) {
   const unread = items.filter((item) => !item.read).length;
   return (
     <div>
-      <button className="godhuli-icon-button" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <Bell size={21} aria-hidden="true" />
+      <button type="button" className="godhuli-icon-button" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <Bell size={20} aria-hidden="true" />
         {!!unread && <span className="godhuli-unread" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
       </button>
       {open && <GodhuliDialog title="Notifications" onClose={() => setOpen(false)}>
         {items.length === 0 && <p className="text-sm text-slate-300">No notifications yet.</p>}
         {items.map((item) => (
-          <button key={item._id} className="block min-h-11 w-full border-b border-white/10 px-2 py-2 text-left text-sm hover:bg-white/5" onClick={() => {
+          <button type="button" key={item._id} className="godhuli-notification-row" onClick={() => {
             void mark({ id: item._id });
             if (item.relatedPostId) { onOpen(item.relatedPostId); setOpen(false); }
           }}>
