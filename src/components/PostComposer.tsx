@@ -148,8 +148,8 @@ export function PostComposer({ draft, userId, onSaved }: { draft: Draft; userId:
         <label className="block text-sm"><input type="checkbox" checked={privateSpot} onChange={(event) => setPrivateSpot(event.target.checked)} /> Show the exact venue to approved guests</label>
         {privateSpot && <p className="text-sm text-slate-300">Keep exact addresses and phone numbers out of the public description.</p>}
         <div className="flex flex-wrap gap-4 text-sm">
-          <label><input type="checkbox" checked={soloWelcome} onChange={(event) => setSoloWelcome(event.target.checked)} /> Solo welcome</label>
-          <label><input type="checkbox" checked={beginnerFriendly} onChange={(event) => setBeginnerFriendly(event.target.checked)} /> Beginner-friendly</label>
+          <label><input type="checkbox" checked={soloWelcome} onChange={(event) => setSoloWelcome(event.target.checked)} /> Welcome solo guests</label>
+          <label><input type="checkbox" checked={beginnerFriendly} onChange={(event) => setBeginnerFriendly(event.target.checked)} /> Welcome first-timers</label>
         </div>
         <div className="godhuli-actions">
           <button className={primary} disabled={busy}>Preview Adda</button>

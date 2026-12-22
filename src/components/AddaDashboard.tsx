@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Bookmark, CalendarDays, ChevronRight, Compass, MapPin, Menu, MessageSquare, Moon, Radar, Shield, SlidersHorizontal, SquarePlus, UserRound } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import { activities, addaViews, discoveryWindow, localities, type AddaView } from "../../shared/adda";
-import { addaUrl, button, field, formatTime, message, panel, primary, quiet } from "../lib/adda";
+import { addaUrl, button, field, formatTime, message, panel, primary, quiet, wrappedUpLabel } from "../lib/adda";
 import type { Adda, Member } from "../lib/adda";
 import { NotificationBell } from "./NotificationBell";
 import { PostCard } from "./PostCard";
@@ -243,7 +243,7 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
           {mineTab === "plans" ? <>
             <LifecycleTabs label="Your Addas by status" view={mineView} onChange={setMineView} />
             {filterSummary}
-            {mineGroups.every(({ query }) => query.status === "Exhausted" && !query.results.length) && <p>No plans in this view.</p>}
+            {mineGroups.every(({ query }) => query.status === "Exhausted" && !query.results.length) && <p className="godhuli-muted text-sm">Your Addas will show up here.</p>}
             {mineGroups.filter(({ query }) => query.results.length || query.status !== "Exhausted").map(({ title, query }) => <section className="space-y-2" key={title}>
               <h2 className="text-lg font-semibold">{title}</h2>
               {[...new Map(query.results.map((post) => [post._id, post])).values()].sort((a, b) =>
@@ -279,7 +279,7 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
             {feed.status === "LoadingFirstPage" && <p role="status">Loading Addas…</p>}
             {feed.status === "Exhausted" && !feed.results.length &&
               <div className="godhuli-discover-empty">
-                <p>{filterCount ? "No Addas match your filters." : discoverView === "ongoing" ? "No Addas are live right now." : discoverView === "past" ? "No past Addas yet." : "No upcoming Addas yet."}</p>
+                <p>{filterCount ? "No Addas match those filters." : discoverView === "ongoing" ? "It’s quiet right now." : discoverView === "past" ? "No Addas have wrapped up yet." : "Nothing on the adda calendar yet."}</p>
                 {filterCount > 0 ? <button className={quiet} onClick={resetFilters}>Clear filters</button>
                   : discoverView === "upcoming" && <button className={quiet} onClick={hostAdda}>Host an Adda</button>}
               </div>}
@@ -287,7 +287,7 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
               {feed.results.map((post) => {
                 const distance = coordinates && localityDistance(coordinates, post.location);
                 const cost = post.cost === null ? "Ask host for cost" : post.cost === 0 ? "Free" : `₹${post.cost}`;
-                const availability = post.status === "cancelled" ? "Cancelled" : post.status === "completed" ? "Completed"
+                const availability = post.status === "cancelled" ? "Cancelled" : post.status === "completed" ? wrappedUpLabel
                   : !post.signupsOpen ? "Signups closed" : post.spotsLeft === null ? null
                     : post.spotsLeft === 0 ? "Waitlist open" : `${post.spotsLeft} ${post.spotsLeft === 1 ? "spot" : "spots"} left`;
                 return <li key={post._id}>

@@ -58,7 +58,7 @@ export function GameScorebook({ post, user, onOpen }: { post: Adda; user: Member
     {history.status === "CanLoadMore" && <button className={button} onClick={() => history.loadMore(8)}>Load more results</button>}
     {history.status === "LoadingMore" && <p role="status">Loading more results…</p>}
     {scorebook && !scorebook.rounds.length && !history.results.length && history.status === "Exhausted" &&
-      <p className="godhuli-muted text-sm">{post.status === "completed" ? "No results recorded yet." : "Results can be added after the Adda ends."}</p>}
+      <p className="godhuli-muted text-sm">{post.status === "completed" ? "No scores posted yet." : "Scores go up after the Adda wraps up."}</p>}
     {editor && scorebook && <RoundEditor postId={post._id} round={editor === "new" ? undefined : editor}
       players={scorebook.players} onClose={() => setEditor(null)} />}
     {removing && <GodhuliDialog title="Remove this result?" onClose={() => setRemoving(null)}>

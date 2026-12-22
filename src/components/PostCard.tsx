@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
-import { ArrowRight, Bookmark, CalendarClock, Copy, Ellipsis, MapPin, MessageCircle, Settings2, Share2, Ticket, Users } from "lucide-react";
+import { ArrowRight, Bookmark, CalendarClock, Copy, Ellipsis, HeartHandshake, MapPin, MessageCircle, Settings2, Share2, Ticket, Users } from "lucide-react";
 import { api } from "../../convex/_generated/api";
-import { addaUrl, button, downloadAddaCalendar, field, formatTime, message, panel, primary, quiet } from "../lib/adda";
+import { addaUrl, button, downloadAddaCalendar, field, formatAddaSchedule, formatTime, message, panel, primary, quiet, wrappedUpLabel } from "../lib/adda";
 import type { Adda, Member } from "../lib/adda";
 import type { Id } from "../../convex/_generated/dataModel";
 import { Avatar } from "./AvatarSelector";
@@ -52,10 +52,10 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
   const preferences = useQuery(api.posts.preferences, user && detail ? { postId: post._id } : "skip");
   const isOpen = post.status === "open";
   const inProgress = post.inProgress;
-  const lifecycle = post.status === "completed" ? "Completed" : post.status === "cancelled" ? "Cancelled"
-    : inProgress ? "Ongoing" : post.scheduledTime === null ? "Time to be decided" : "Upcoming";
-  const participation = post.isHost ? "Hosting" : post.requestStatus === "approved" ? "Going"
-    : post.requestStatus === "pending" ? (isOpen ? "Requested" : "Request closed")
+  const lifecycle = post.status === "completed" ? wrappedUpLabel : post.status === "cancelled" ? "Cancelled"
+    : inProgress ? "Happening now" : post.scheduledTime === null ? null : "Coming up";
+  const participation = post.requestStatus === "approved" && isOpen ? "You’re going"
+    : post.requestStatus === "pending" ? (isOpen ? "Request sent" : "Request closed")
       : post.requestStatus === "waitlisted" ? (isOpen ? "Waitlisted" : "Waitlist closed")
         : post.requestStatus === "rejected" ? "Declined"
           : post.requestStatus === "left" ? "Left Adda" : post.requestStatus === "withdrawn" ? "Withdrawn" : null;
@@ -68,7 +68,12 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
   const whatsapp = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${url.href}`)}`;
   const photo = addaPhoto(post);
   const price = post.cost === null ? "Ask the host" : post.cost === 0 ? "Free" : `₹${post.cost}`;
-  const tabs: Array<[typeof detailTab, string]> = [["overview", "Overview"]];
+  const spots = !post.signupsOpen ? "Signups closed"
+    : post.spotsLeft === null ? "Ask the host" : post.spotsLeft === 0 ? "Waitlist open"
+      : `${post.spotsLeft} ${post.spotsLeft === 1 ? "spot" : "spots"} left`;
+  const welcome = post.soloWelcome && post.beginnerFriendly ? "Solo guests and first-timers"
+    : post.soloWelcome ? "Solo guests" : post.beginnerFriendly ? "First-timers" : null;
+  const tabs: Array<[typeof detailTab, string]> = [["overview", "Details"]];
   if (post.status !== "cancelled") tabs.push(["people", "People"], ["games", "Games"]);
   tabs.push(["comments", "Comments"]);
   const reportTitle = reporting?.kind === "instagram" ? "Report wrong Instagram handle"
@@ -101,23 +106,37 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
   }
 
   return (
-    <article className={`${panel} ${detail ? "godhuli-detail-card godhuli-enter" : "godhuli-feed-card"}`}>
+    <article className={detail ? "godhuli-detail-card godhuli-enter" : `${panel} godhuli-feed-card`}>
       <div className={`godhuli-card-intro ${detail ? "godhuli-card-intro-detail" : ""}`}>
         <img className="godhuli-card-photo" src={journalPhotoUrl(photo)} alt="" loading={detail ? "eager" : "lazy"} decoding="async" />
         <div className="min-w-0">
           {detail ? <h1 className="godhuli-detail-title">{post.activity} in {post.location}</h1>
             : <h3 className="godhuli-feed-title">{post.activity} in {post.location}</h3>}
-          <div className="mt-2 flex items-center gap-2 text-sm text-slate-300">
-            {post.author && <Avatar id={post.author.avatar} name={post.author.displayName} className="size-7 text-[10px]" />}
-            <p className="min-w-0 break-words">{post.author ? `Hosted by ${post.author.displayName}` : "Godhuli Adda"}
-              {distance !== undefined ? ` · About ${distance} km away` : ""}</p>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            <span className="godhuli-status">{lifecycle}</span>
-            {isOpen && (detail || !post.signupsOpen || post.spotsLeft === 0) && <span className={`godhuli-status${post.signupsOpen ? "" : " godhuli-status-closed"}`}>
-              {!post.signupsOpen ? "Signups closed" : post.spotsLeft === 0 ? "Waitlist open" : "Signups open"}
-            </span>}
-            {participation && <span className="godhuli-status">{participation}</span>}
+          <p className="godhuli-adda-state">
+            {lifecycle && <span>{lifecycle}</span>}
+            {!detail && isOpen && (!post.signupsOpen || post.spotsLeft === 0) && <span>{spots}</span>}
+            {participation && <span>{participation}</span>}
+          </p>
+          <div className="godhuli-adda-byline">
+            <div className="godhuli-adda-host">
+              {post.author && <Avatar id={post.author.avatar} name={post.author.displayName} className="size-6 text-[10px]" />}
+              <p>{post.isHost ? "You’re hosting" : post.author ? <>Hosted by <strong>{post.author.displayName}</strong></> : "Godhuli Adda"}
+                {distance !== undefined ? ` · About ${distance} km away` : ""}</p>
+            </div>
+            {detail && <div className="godhuli-post-tools" role="group" aria-label="Adda links">
+              <button className="godhuli-icon-button" type="button" aria-label="Share Adda" title="Share Adda" aria-haspopup="dialog" onClick={() => { setShareError(""); setSharing(true); }}>
+                <Share2 size={19} aria-hidden="true" />
+              </button>
+              <button className="godhuli-icon-button" type="button" aria-label={preferences?.saved ? "Remove from shortlist" : "Save to shortlist"}
+                aria-pressed={!!preferences?.saved} disabled={busy || (!!user && !preferences)}
+                onClick={() => requireSignIn(() => void run(
+                  () => preference({ postId: post._id, kind: "save", enabled: !preferences?.saved }),
+                  preferences?.saved ? "Removed from your shortlist." : "Saved to your shortlist."))}>
+                <Bookmark size={19} fill={preferences?.saved ? "currentColor" : "none"} aria-hidden="true" />
+              </button>
+              {user && !post.isHost && <button className="godhuli-icon-button" aria-label="More Adda options" title="More options"
+                aria-haspopup="dialog" onClick={() => setOptionsOpen(true)}><Ellipsis size={22} aria-hidden="true" /></button>}
+            </div>}
           </div>
         </div>
       </div>
@@ -142,23 +161,9 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
             toast.success(status === "waitlisted" ? "You’re on the waitlist." : status === "approved" ? "You’re already going." : "Request sent.");
           }))}>{post.spotsLeft === 0 ? "Join waitlist" : "Request to join"}</button>}
         {post.canConfirmAttendance && !post.attended && <button className={primary} disabled={busy}
-          onClick={() => void run(() => attend({ id: post._id }), "Attendance confirmed.")}>Confirm attendance</button>}
+          onClick={() => void run(() => attend({ id: post._id }), "You’re marked as attended.")}>I was there</button>}
         {post.canRepeat && !isOpen && (!post.canConfirmAttendance || post.attended) &&
-          <button className={primary} onClick={() => onRepeat(post)}>Host next round</button>}
-        <div className="godhuli-post-tools" role="group" aria-label="Adda links">
-          <button className="godhuli-icon-button" type="button" aria-label="Share Adda" title="Share Adda" aria-haspopup="dialog" onClick={() => { setShareError(""); setSharing(true); }}>
-            <Share2 size={19} aria-hidden="true" />
-          </button>
-          <button className="godhuli-icon-button" type="button" aria-label={preferences?.saved ? "Remove from shortlist" : "Save to shortlist"}
-            aria-pressed={!!preferences?.saved} disabled={busy || (!!user && !preferences)}
-            onClick={() => requireSignIn(() => void run(
-              () => preference({ postId: post._id, kind: "save", enabled: !preferences?.saved }),
-              preferences?.saved ? "Removed from shortlist." : "Saved to your shortlist."))}>
-            <Bookmark size={19} fill={preferences?.saved ? "currentColor" : "none"} aria-hidden="true" />
-          </button>
-          {user && !post.isHost && <button className="godhuli-icon-button" aria-label="More Adda options" title="More options"
-            aria-haspopup="dialog" onClick={() => setOptionsOpen(true)}><Ellipsis size={22} aria-hidden="true" /></button>}
-        </div>
+          <button className={primary} onClick={() => onRepeat(post)}>Host another Adda</button>}
       </div>
       <div className="godhuli-view-tabs godhuli-detail-tabs" role="group" aria-label="Adda sections">
         {tabs.map(([value, label]) => <button key={value} aria-pressed={detailTab === value} onClick={() => setDetailTab(value)}>
@@ -167,31 +172,28 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
       </div>
       <div className="godhuli-detail-content godhuli-enter" key={detailTab}>
       {detailTab === "overview" && <>
-      <dl className="godhuli-card-info grid grid-cols-2 gap-x-4 gap-y-3 p-3 text-sm sm:grid-cols-4">
-        <div><dt className="godhuli-card-label"><CalendarClock size={15} aria-hidden="true" />Schedule</dt>
-          <dd>{post.scheduledTime === null ? formatTime(null) : <>
-            <div>Starts {formatTime(post.scheduledTime)}</div>
-            {post.status !== "cancelled" && <div className="godhuli-muted">{post.status === "completed" ? "Ended" : "Ends"} {formatTime(post.endsAt)}</div>}
-          </>}</dd></div>
-        <div className="min-w-0"><dt className="godhuli-card-label"><MapPin size={15} aria-hidden="true" />Meeting spot</dt><dd className="break-words">{post.meetingSpot
+      <dl className="godhuli-adda-facts">
+        <div className="godhuli-adda-fact"><dt><CalendarClock size={16} aria-hidden="true" />{post.status === "cancelled" ? "Planned for" : "When"}</dt>
+          <dd>{formatAddaSchedule(post)}</dd></div>
+        <div className="godhuli-adda-fact"><dt><MapPin size={16} aria-hidden="true" />Where</dt><dd>{post.meetingSpot
           ? <a className="underline underline-offset-2" target="_blank" rel="noopener noreferrer"
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(post.meetingSpot + ", Guwahati")}`}>{post.meetingSpot}</a>
-          : post.privateSpot ? "Shared after approval" : post.location}</dd></div>
-        <div><dt className="godhuli-card-label"><Ticket size={15} aria-hidden="true" />Cost per person</dt><dd>{price}</dd></div>
-        <div><dt className="godhuli-card-label"><Users size={15} aria-hidden="true" />Spots left</dt><dd>{!isOpen || !post.signupsOpen ? "Closed" : post.spotsLeft === null ? "Ask the host" : post.spotsLeft === 0 ? "Full" : post.spotsLeft}</dd></div>
+          : post.privateSpot ? "Exact spot shared with approved guests" : post.location}</dd></div>
+        <div className="godhuli-adda-fact godhuli-adda-fact-split"><dt><Ticket size={16} aria-hidden="true" />Per person</dt><dd>{price}</dd></div>
+        <div className="godhuli-adda-fact godhuli-adda-fact-split"><dt><Users size={16} aria-hidden="true" />Joining</dt><dd>{post.signupsOpen ? spots : "Closed"}</dd></div>
       </dl>
       <p className="whitespace-pre-wrap break-words text-slate-100">{post.content}</p>
-      {(post.soloWelcome || post.beginnerFriendly) && <div className="godhuli-welcome-tags">
-        {post.soloWelcome && <span>Solo welcome</span>}{post.beginnerFriendly && <span>Beginner-friendly</span>}
-      </div>}
-      {post.attended && <p className="godhuli-muted text-sm">Attendance confirmed</p>}
+      {welcome && post.status !== "cancelled" && <p className="godhuli-adda-note"><HeartHandshake size={18} aria-hidden="true" />
+        {welcome} {isOpen ? "are welcome." : "were welcome."}
+      </p>}
+      {post.attended && <p className="godhuli-muted text-sm">You were there.</p>}
       </>}
       {detailTab === "people" && post.status !== "cancelled" && <section className="space-y-2" aria-labelledby="adda-attendees">
         {post.isHost && isOpen && <JoinRequestsModal postId={post._id} full={post.spotsLeft === 0} signupsOpen={post.signupsOpen} />}
-        <h2 id="adda-attendees" className="font-semibold">{post.status === "completed" ? "Host and approved members" : "Who’s going"}</h2>
-        {!user ? <button className={quiet} onClick={onSignIn}>Sign in to see who’s going</button>
-          : attendees === undefined ? <p role="status" className="godhuli-muted text-sm">Loading attendees…</p>
-            : attendees.length === 0 ? <p className="godhuli-muted text-sm">No attendees to show.</p>
+        <h2 id="adda-attendees" className="font-semibold">{isOpen ? "Who’s going" : "Host and guests"}</h2>
+        {!user ? <button className={quiet} onClick={onSignIn}>{isOpen ? "Sign in to see who’s going" : "Sign in to see the guest list"}</button>
+          : attendees === undefined ? <p role="status" className="godhuli-muted text-sm">Loading the guest list…</p>
+            : attendees.length === 0 ? <p className="godhuli-muted text-sm">No guests to show.</p>
               : <ul className="space-y-2">
                 {attendees.map((person) => (
                   <li key={person.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-white/5 px-3 py-2">
@@ -259,7 +261,7 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
               setOptionsOpen(false);
               void run(() => preference({ postId: post._id, kind: "follow", enabled: !preferences.following }),
                 preferences.following ? "Repeat alerts turned off." : "Repeat alerts turned on.");
-            }}>{preferences.following ? "Turn off repeat alerts" : "Notify me about repeats"}</button>}
+          }}>{preferences.following ? "Turn off next Adda alerts" : "Tell me about the next Adda"}</button>}
           {!post.isHost && post.canRepeat && !isOpen && post.canConfirmAttendance && !post.attended &&
             <button onClick={() => { setOptionsOpen(false); onRepeat(post); }}>Host next round</button>}
           {post.isHost && isOpen ? <button className="godhuli-action-danger" onClick={() => {
@@ -324,7 +326,7 @@ export function PostCard({ post, user, detail = false, onSignIn, onOpen, onEdit,
           <button className={quiet} onClick={() => setConfirmEnd(false)}>Keep going</button>
           <button className={primary} disabled={busy} onClick={() => {
             setConfirmEnd(false);
-            void run(async () => { await end({ id: post._id }); setDetailTab("games"); }, "Adda ended.");
+            void run(async () => { await end({ id: post._id }); setDetailTab("games"); }, "Adda wrapped up.");
           }}>End Adda</button>
         </div>
       </GodhuliDialog>}

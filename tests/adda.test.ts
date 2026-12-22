@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { discoveryWindow, hour, localDay } from "../shared/adda";
+import { formatAddaSchedule } from "../src/lib/adda";
 
 const modules = import.meta.glob("../convex/**/*.ts");
 const now = Date.parse("2026-12-22T12:00:00Z");
@@ -27,6 +28,14 @@ async function setup() {
 
 beforeEach(() => vi.useFakeTimers({ now }));
 afterEach(() => vi.useRealTimers());
+
+test("Adda details show both local dates when the plan runs past midnight in Guwahati", () => {
+  const scheduledTime = Date.parse("2026-12-22T23:30:00+05:30");
+  const endsAt = Date.parse("2026-12-23T00:30:00+05:30");
+  const schedule = formatAddaSchedule({ scheduledTime, endsAt, status: "open" });
+  expect(schedule).toMatch(/22 Dec.*–.*23 Dec/);
+  expect(formatAddaSchedule({ scheduledTime, endsAt, status: "cancelled" })).not.toContain("23 Dec");
+});
 
 describe("Adda lifecycle and access", () => {
   test("Instagram handles are opt-in and visible only within an eligible Adda group", async () => {

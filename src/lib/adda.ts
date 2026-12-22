@@ -1,7 +1,7 @@
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
 import type { api } from "../../convex/_generated/api";
-import { day } from "../../shared/adda";
+import { day, localDay } from "../../shared/adda";
 
 export type Adda = NonNullable<FunctionReturnType<typeof api.posts.getPost>>;
 export type Member = NonNullable<FunctionReturnType<typeof api.auth.loggedInUser>>;
@@ -22,11 +22,28 @@ export function addaUrl(id: string) {
 }
 
 export function formatTime(value: number | null) {
-  return value === null ? "Time to be decided" : new Intl.DateTimeFormat("en-IN", {
+  return value === null ? "Time to be announced" : new Intl.DateTimeFormat("en-IN", {
     timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short",
     hour: "numeric", minute: "2-digit",
   }).format(value) + " IST";
 }
+
+const addaDateFormat = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short",
+});
+const addaClockFormat = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  hour: "numeric", minute: "2-digit",
+});
+
+export function formatAddaSchedule(post: Pick<Adda, "scheduledTime" | "endsAt" | "status">) {
+  const { scheduledTime, endsAt, status } = post;
+  if (scheduledTime === null || status === "cancelled" || endsAt <= scheduledTime) return formatTime(scheduledTime);
+  if (localDay(scheduledTime) !== localDay(endsAt)) return `${formatTime(scheduledTime)} – ${formatTime(endsAt)}`;
+  return `${addaDateFormat.format(scheduledTime)} · ${addaClockFormat.format(scheduledTime)}–${addaClockFormat.format(endsAt)} IST`;
+}
+
+export const wrappedUpLabel = "Wrapped up";
 
 export function nextOccurrence(start: number | null, now: number) {
   if (start === null) return now + day;

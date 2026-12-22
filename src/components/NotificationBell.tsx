@@ -16,7 +16,7 @@ export function NotificationBell({ onOpen }: { onOpen: (id: string) => void }) {
         {!!unread && <span className="godhuli-unread" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
       </button>
       {open && <GodhuliDialog title="Notifications" onClose={() => setOpen(false)}>
-        {items.length === 0 && <p className="text-sm text-slate-300">No notifications yet.</p>}
+        {items.length === 0 && <p className="text-sm text-slate-300">You’re all caught up.</p>}
         {items.map((item) => (
           <button type="button" key={item._id} className="godhuli-notification-row" onClick={() => {
             void mark({ id: item._id });
