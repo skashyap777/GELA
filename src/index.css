@@ -190,9 +190,6 @@ body {
 .godhuli-shell-discover { max-width: none; padding-inline: 0; padding-top: 0; }
 .godhuli-tonight { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 44px; min-height: 44px; padding-inline: .35rem; border-radius: .55rem; color: var(--accent); font-size: .8rem; font-weight: 750; }
 .godhuli-tonight:hover { color: var(--ink); }
-.godhuli-filter-done { border-radius: 2rem; background: var(--accent); color: var(--surface); }
-.godhuli-filter-done:hover { background: #163a2a; }
-.godhuli-filter-done:focus-visible { outline-offset: -4px; outline-color: var(--surface); }
 .godhuli-page-title { font-size: clamp(1.6rem, 5vw, 2.2rem); font-weight: 800; line-height: 1.15; }
 .godhuli-discover { display: grid; grid-template-columns: minmax(0, 1fr); }
 .godhuli-discover > :not(.godhuli-discover-controls), .godhuli-discover-controls-inner { width: min(calc(100% - var(--page-gutter) * 2), 46rem); margin-inline: auto; }
@@ -241,7 +238,32 @@ body {
 .godhuli-view-tabs button[aria-pressed="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 800; }
 .godhuli-view-tabs button:focus-visible { outline-offset: -2px; }
 .godhuli-filter-trigger { color: var(--accent); }
-.godhuli-filter-done { margin-inline-start: auto; }
+.godhuli-filter-sheet { display: grid; gap: .45rem; }
+.godhuli-filter-row {
+  display: grid; grid-template-columns: 5rem minmax(0, 1fr); align-items: center;
+  gap: .4rem; border-bottom: 1px solid var(--edge); font-size: .875rem;
+}
+.godhuli-filter-select { position: relative; min-width: 0; color: var(--muted); }
+.godhuli-filter-select select {
+  display: block; width: 100%; min-height: 44px; appearance: none; border-radius: .4rem; background: transparent;
+  padding-inline: .25rem 1.55rem; color: inherit; font: inherit; font-size: 1rem; font-weight: 500; text-align: end;
+}
+.godhuli-filter-select select:focus-visible { outline-offset: -2px; }
+.godhuli-filter-select svg { position: absolute; top: 50%; right: .15rem; transform: translateY(-50%); pointer-events: none; color: var(--accent); }
+.godhuli-filter-section { min-width: 0; padding: 0; }
+.godhuli-filter-section legend { padding: .35rem 0 .1rem; font-size: .875rem; font-weight: 750; }
+.godhuli-filter-options { display: flex; border-bottom: 1px solid var(--edge); }
+.godhuli-filter-options button {
+  flex: 1; min-width: 0; min-height: 44px; padding: .15rem .2rem; border-bottom: 2px solid transparent;
+  color: var(--muted); font-size: .8rem; font-weight: 650;
+}
+.godhuli-filter-options button:hover, .godhuli-filter-options button[aria-pressed="true"] { color: var(--accent); }
+.godhuli-filter-options button[aria-pressed="true"] { border-bottom-color: var(--accent); font-weight: 800; }
+.godhuli-filter-options button:focus-visible { outline-offset: -3px; }
+.godhuli-filter-distance .godhuli-button { padding-inline: 0 .45rem; }
+.godhuli-filter-distance p { display: flex; align-items: center; gap: .375rem; min-height: 44px; color: var(--accent); font-size: .825rem; }
+.godhuli-filter-footer { display: flex; align-items: center; gap: .5rem; padding-top: .5rem; border-top: 1px solid var(--edge); }
+.godhuli-filter-footer .godhuli-primary { flex: 1; }
 .godhuli-discover-empty { display: grid; justify-items: center; gap: .35rem; padding: 1.3rem .75rem; text-align: center; color: var(--muted); font-size: .9rem; }
 .godhuli-discover-empty .godhuli-button { text-decoration: underline; text-underline-offset: .2em; }
 .godhuli-active-filters { display: flex; flex-wrap: wrap; gap: .25rem .4rem; }

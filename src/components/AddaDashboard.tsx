@@ -24,6 +24,8 @@ import { BackButton } from "./BackButton";
 type Section = "discover" | "mine" | "profile" | "feedback" | "admin" | "moderate" | "availability";
 type FeedTime = "soon" | "tonight" | "weekend" | "all";
 const discoveryKey = "godhuli:discover";
+const signupChoices = [["any", "Any"], ["open", "Open"], ["closed", "Closed"]] as const;
+const dateChoices = [["all", "Any time"], ["soon", "Soon"], ["tonight", "Tonight"], ["weekend", "Weekend"]] as const;
 
 function readDiscovery(): { view?: AddaView; time?: FeedTime; locality?: string; activity?: string } {
   try { return JSON.parse(sessionStorage.getItem(discoveryKey) ?? "{}") ?? {}; }
@@ -298,28 +300,49 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
             {feed.status === "LoadingMore" && <p role="status">Loading more…</p>}
           </section>}
       </main>
-      {filtersOpen && <GodhuliDialog title="Filter Addas" onClose={() => setFiltersOpen(false)}>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="min-w-0 text-sm">Signups<select className={field} value={signupView ? activeView : ""} onChange={(event) => {
-            const value = event.target.value;
-            setActiveView(value === "open" || value === "closed" ? value : "upcoming");
-          }}>
-            <option value="">Any signup status</option><option value="open">Open for signups</option><option value="closed">Signups closed</option>
-          </select></label>
-          {section === "discover" && activeView === "upcoming" && <label className="min-w-0 text-sm">When<select className={field} value={time} onChange={(event) => setTime(event.target.value as FeedTime)}>
-            <option value="all">Any date</option><option value="soon">Happening soon</option><option value="tonight">Tonight</option><option value="weekend">This weekend</option>
-          </select></label>}
-          <label className="min-w-0 text-sm">Locality<select className={field} value={locality} onChange={(event) => setLocality(event.target.value)}>
-            <option value="">All Guwahati</option>{localities.map((item) => <option key={item}>{item}</option>)}
-          </select></label>
-          <label className="min-w-0 text-sm">Activity<select className={field} value={activity} onChange={(event) => setActivity(event.target.value)}>
-            <option value="">All activities</option>{activities.map((item) => <option key={item}>{item}</option>)}
-          </select></label>
-        </div>
-        <div className="godhuli-actions godhuli-dialog-actions">
-          {!coordinates && <button className={quiet} onClick={showDistances}><Radar size={16} aria-hidden="true" />Show distances</button>}
-          {filterCount > 0 && <button className={quiet} onClick={resetFilters}>Reset</button>}
-          <button className="godhuli-button godhuli-filter-done" onClick={() => setFiltersOpen(false)}>Done</button>
+      {filtersOpen && <GodhuliDialog title="Filters" onClose={() => setFiltersOpen(false)}>
+        <div className="godhuli-filter-sheet">
+          <label className="godhuli-filter-row">
+            <span>Area</span>
+            <span className="godhuli-filter-select">
+              <select value={locality} onChange={(event) => setLocality(event.target.value)}>
+                <option value="">All Guwahati</option>{localities.map((item) => <option key={item}>{item}</option>)}
+              </select>
+              <ChevronDown size={16} aria-hidden="true" />
+            </span>
+          </label>
+          <label className="godhuli-filter-row">
+            <span>Activity</span>
+            <span className="godhuli-filter-select">
+              <select value={activity} onChange={(event) => setActivity(event.target.value)}>
+                <option value="">Any activity</option>{activities.map((item) => <option key={item}>{item}</option>)}
+              </select>
+              <ChevronDown size={16} aria-hidden="true" />
+            </span>
+          </label>
+          {section === "discover" && activeView === "upcoming" && <fieldset className="godhuli-filter-section">
+            <legend>When</legend>
+            <div className="godhuli-filter-options">
+              {dateChoices.map(([value, label]) => <button type="button" key={value} aria-pressed={time === value} onClick={() => setTime(value)}>{label}</button>)}
+            </div>
+          </fieldset>}
+          <fieldset className="godhuli-filter-section">
+            <legend>Signups</legend>
+            <div className="godhuli-filter-options">
+              {signupChoices.map(([value, label]) => <button type="button" key={value} aria-pressed={value === (signupView ? activeView : "any")} onClick={() => {
+                if (value !== "any") setActiveView(value);
+                else if (signupView) setActiveView("upcoming");
+              }}>{label}</button>)}
+            </div>
+          </fieldset>
+          <div className="godhuli-filter-distance">
+            {!coordinates ? <button type="button" className={quiet} onClick={showDistances}><Radar size={16} aria-hidden="true" />Show distances</button>
+              : <p role="status"><Radar size={16} aria-hidden="true" />Distances are on</p>}
+          </div>
+          <div className="godhuli-filter-footer">
+            {filterCount > 0 && <button type="button" className={quiet} onClick={resetFilters}>Clear all</button>}
+            <button type="button" className={primary} onClick={() => setFiltersOpen(false)}>Show Addas</button>
+          </div>
         </div>
       </GodhuliDialog>}
     </>
