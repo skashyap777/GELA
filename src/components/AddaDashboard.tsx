@@ -1,110 +1,301 @@
-import { useState } from "react";
-import { useQuery } from "convex/react";
+import { useEffect, useState } from "react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { toast } from "sonner";
+import { ArrowLeft, CalendarDays, Compass, MapPin, Menu, MessageSquare, Moon, Plus, Radar, Shield, SlidersHorizontal, UserRound } from "lucide-react";
 import { api } from "../../convex/_generated/api";
-import type { Id } from "../../convex/_generated/dataModel";
-import { getAvatarEmoji } from "./AvatarSelector";
-import { JoinRequestsModal } from "./JoinRequestsModal";
-import { LeaderboardModal } from "./LeaderboardModal";
+import { activities, addaViews, discoveryWindow, localities, type AddaView } from "../../shared/adda";
+import { button, field, message, panel, primary, quiet } from "../lib/adda";
+import type { Adda, Member } from "../lib/adda";
 import { NotificationBell } from "./NotificationBell";
 import { PostCard } from "./PostCard";
 import { PostComposer } from "./PostComposer";
+import type { Draft } from "./PostComposer";
 import { ProfileModal } from "./ProfileModal";
+import { Avatar } from "./AvatarSelector";
 import { SuperAdminPanel } from "./SuperAdminPanel";
+import { AdminPanel } from "./AdminPanel";
+import { FeedbackForm } from "./FeedbackForm";
+import { AvailabilityForm } from "./AvailabilityForm";
+import { localityDistance } from "../lib/localityDistance";
+import { journalPhotoUrl } from "../lib/addaPhotos";
+import { GelaDialog } from "./GelaDialog";
 
-interface AddaUser {
-  userId: Id<"users">;
-  username: string;
-  displayName: string;
-  avatar: string;
+type Section = "discover" | "mine" | "profile" | "feedback" | "admin" | "moderate" | "availability";
+type FeedTime = "soon" | "tonight" | "weekend" | "all";
+const discoveryKey = "gela:discover";
+
+function readDiscovery(): { view?: AddaView; time?: FeedTime; locality?: string; activity?: string } {
+  try { return JSON.parse(sessionStorage.getItem(discoveryKey) ?? "{}") ?? {}; }
+  catch { return {}; }
 }
 
-type FeedFilter = "newest" | "most_joined" | "most_commented";
-type Panel = "profile" | "requests" | "leaderboard" | "admin";
-
-interface AddaDashboardProps {
-  user: AddaUser;
-  onProfileUpdate: (user: AddaUser) => void;
-  onLogout: () => void;
+function LifecycleTabs({ view, onChange, label }: { view: AddaView; onChange: (view: AddaView) => void; label: string }) {
+  return <div className="gela-view-tabs" role="group" aria-label={label}>
+    {addaViews.slice(0, 3).map(([value, text]) => <button key={value} aria-pressed={view === value} onClick={() => onChange(value)}>
+      {value === "ongoing" ? "Live now" : text}
+    </button>)}
+  </div>;
 }
 
-export function AddaDashboard({ user, onProfileUpdate, onLogout }: AddaDashboardProps) {
-  const [filter, setFilter] = useState<FeedFilter>("newest");
-  const [panel, setPanel] = useState<Panel | null>(null);
-  const [location, setLocation] = useState<{ userLat: number; userLng: number }>();
-  const [locationStatus, setLocationStatus] = useState("");
-  const posts = useQuery(api.posts.getPosts, { filter, ...location });
-  const isSuperAdmin = useQuery(api.users.checkIsSuperAdmin, { userId: user.userId });
-  const sharedPostId = new URLSearchParams(window.location.search).get("adda");
-  const sharedPost = posts?.find((post) => post._id === sharedPostId);
-  const feed = posts && sharedPost
-    ? [sharedPost, ...posts.filter((post) => post._id !== sharedPostId)]
-    : posts;
+function MemberSettings({ user }: { user: Member }) {
+  const [area, setArea] = useState(user.alertLocality ?? "");
+  const [interest, setInterest] = useState(user.alertActivity ?? "");
+  const [busy, setBusy] = useState(false);
+  const save = useMutation(api.users.setAlerts);
+  const blocks = useQuery(api.superadmin.blockedUsers) ?? [];
+  const unblock = useMutation(api.superadmin.block);
+  async function change(disable: boolean) {
+    setBusy(true);
+    try {
+      await save(disable ? {} : { locality: area, activity: interest });
+      if (disable) { setArea(""); setInterest(""); }
+      toast.success(disable ? "Local alerts turned off." : "Local alerts saved.");
+    } catch (error) { toast.error(message(error)); }
+    finally { setBusy(false); }
+  }
+  return (
+    <details className={`${panel} gela-settings-disclosure`}>
+      <summary className="text-lg font-semibold">Notifications and blocked hosts</summary>
+      <div className="mt-4 space-y-4">
+      <p className="text-sm text-slate-300">Opt in to in-app alerts for one activity in one locality.</p>
+      <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void change(false); }}>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label>Locality<select className={field} required value={area} onChange={(event) => setArea(event.target.value)}>
+            <option value="">Choose locality</option>{localities.map((item) => <option key={item}>{item}</option>)}
+          </select></label>
+          <label>Activity<select className={field} required value={interest} onChange={(event) => setInterest(event.target.value)}>
+            <option value="">Choose activity</option>{activities.map((item) => <option key={item}>{item}</option>)}
+          </select></label>
+        </div>
+        <div className="gela-actions">
+          <button className={primary} disabled={busy}>Save alerts</button>
+          {user.alertLocality && <button className={quiet} type="button" disabled={busy} onClick={() => void change(true)}>Turn off</button>}
+        </div>
+      </form>
+      {blocks.length > 0 && <div className="space-y-2">
+        <h3 className="font-semibold">Blocked hosts</h3>
+        {blocks.map((person) => <p key={person.id} className="flex items-center gap-2">
+          {person.name} <button className={button} onClick={() => void unblock({ id: person.id, blocked: false }).catch((error) => toast.error(message(error)))}>Unblock</button>
+        </p>)}
+      </div>}
+      </div>
+    </details>
+  );
+}
 
-  const closePanel = () => setPanel(null);
+export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
+  user: Member | null; selected: string | null; onOpen: (id: string | null) => void; onSignIn: () => void; onSignOut: () => void;
+}) {
+  const [section, setSection] = useState<Section>("discover");
+  const [filtersAtOpen] = useState(readDiscovery);
+  const [time, setTime] = useState<FeedTime>(filtersAtOpen.time ?? "all");
+  const [discoverView, setDiscoverView] = useState<AddaView>(filtersAtOpen.view ?? "upcoming");
+  const [mineView, setMineView] = useState<AddaView>("upcoming");
+  const [locality, setLocality] = useState(filtersAtOpen.locality ?? "");
+  const [activity, setActivity] = useState(filtersAtOpen.activity ?? "");
+  const [mineTab, setMineTab] = useState<"plans" | "saved">("plans");
+  const [now, setNow] = useState(Date.now);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [coordinates, setCoordinates] = useState<GeolocationCoordinates>();
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    try { sessionStorage.setItem(discoveryKey, JSON.stringify({ view: discoverView, time, locality, activity })); } catch { /* Storage is optional. */ }
+  }, [discoverView, time, locality, activity]);
 
-  function showDistances() {
-    if (!navigator.geolocation) {
-      setLocationStatus("Location is unavailable in this browser.");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setLocation({ userLat: coords.latitude, userLng: coords.longitude });
-        setLocationStatus("");
-      },
-      () => setLocationStatus("Allow location access to see how far away Addas are."),
-    );
+  const filters = { now, locality: locality || undefined, activity: activity || undefined };
+  const browsing = !selected && section === "discover" && !draft;
+  const range = discoverView === "upcoming" && time !== "all" ? discoveryWindow(now, time) : {};
+  const feed = usePaginatedQuery(api.posts.browseLifecycle, browsing ? { ...range, ...filters, view: discoverView } : "skip", { initialNumItems: 16 });
+  const detail = useQuery(api.posts.getPost, selected ? { id: selected, now } : "skip");
+  const myFilters = user && section === "mine" && mineTab === "plans" && !selected && !draft ? { ...filters, view: mineView } : "skip";
+  const hosted = usePaginatedQuery(api.posts.myHostedLifecycle, myFilters, { initialNumItems: 16 });
+  const joined = usePaginatedQuery(api.posts.myJoinedLifecycle, myFilters, { initialNumItems: 16 });
+  const saved = useQuery(api.posts.saved, user && section === "mine" && mineTab === "saved" && !selected ? { now } : "skip");
+  const mineGroups = [{ title: "Hosting", query: hosted }, { title: "Joining and requests", query: joined }];
+  const detailStart = detail?.scheduledTime;
+  const detailEnd = detail?.endsAt;
+  useEffect(() => {
+    const clock = Date.now();
+    const boundary = [detailStart, detailEnd].filter((time): time is number => typeof time === "number" && time > clock)
+      .sort((a, b) => a - b)[0];
+    if (boundary === undefined) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(boundary - clock + 50, 60_000));
+    return () => window.clearTimeout(timer);
+  }, [detailStart, detailEnd, now]);
+
+  function goTo(next: Section) {
+    setMenuOpen(false);
+    setDraft(null);
+    setSection(next);
+    onOpen(null);
   }
 
+  function membersOnly(next: Section) {
+    setMenuOpen(false);
+    if (!user) onSignIn();
+    else goTo(next);
+  }
+
+  function hostAdda() {
+    if (!user) { onSignIn(); return; }
+    setMenuOpen(false);
+    setDraft({ mode: "new", locality, activity: activity || undefined });
+  }
+
+  function showDistances() {
+    if (!navigator.geolocation) { toast.error("Location is unavailable in this browser."); return; }
+    navigator.geolocation.getCurrentPosition(({ coords }) => setCoordinates(coords),
+      () => toast.error("Allow location access to see approximate distances."));
+  }
+
+  function card(post: Adda, detailed = false) {
+    return <PostCard key={post._id} post={post} user={user} detail={detailed}
+      distance={coordinates && localityDistance(coordinates, post.location)} onSignIn={onSignIn} onOpen={onOpen}
+      onEdit={(adda) => setDraft({ mode: "edit", adda })} onRepeat={(adda) => setDraft({ mode: "repeat", adda })} />;
+  }
+
+  const current = (next: Section) => !draft && !selected && section === next ? "page" : undefined;
+  const activeView = section === "mine" ? mineView : discoverView;
+  const setActiveView = section === "mine" ? setMineView : setDiscoverView;
+  const signupView = activeView === "open" || activeView === "closed";
+  const dateFiltered = section === "discover" && activeView === "upcoming" && time !== "all";
+  const filterCount = Number(Boolean(locality)) + Number(Boolean(activity)) + Number(signupView) + Number(dateFiltered);
+  const filterButton = <button className="gela-button gela-filter-trigger" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
+    <SlidersHorizontal size={17} aria-hidden="true" />Filters{filterCount > 0 && <span className="gela-filter-count">{filterCount}</span>}
+  </button>;
+  const filterSummary = filterCount > 0 && <div className="gela-active-filters" aria-label="Active filters">
+    {signupView && <button className={quiet} onClick={() => setActiveView("upcoming")}>{activeView === "open" ? "Open for signups" : "Signups closed"} <span aria-hidden="true">×</span></button>}
+    {dateFiltered && <button className={quiet} onClick={() => setTime("all")}>{time === "soon" ? "Happening soon" : time === "tonight" ? "Tonight" : "This weekend"} <span aria-hidden="true">×</span></button>}
+    {locality && <button className={quiet} onClick={() => setLocality("")} aria-label={`Clear locality filter: ${locality}`}>{locality} <span aria-hidden="true">×</span></button>}
+    {activity && <button className={quiet} onClick={() => setActivity("")} aria-label={`Clear activity filter: ${activity}`}>{activity} <span aria-hidden="true">×</span></button>}
+  </div>;
+  const navigation = <>
+    <button className="gela-nav-button" aria-current={current("discover")} onClick={() => goTo("discover")}><Compass size={19} aria-hidden="true" />Discover</button>
+    <button className="gela-nav-button" aria-current={current("mine")} onClick={() => membersOnly("mine")}><CalendarDays size={19} aria-hidden="true" />My Addas</button>
+    <button className="gela-nav-button" onClick={hostAdda}><Plus size={20} aria-hidden="true" />Host</button>
+    <button className="gela-nav-button" aria-current={current("profile")} onClick={() => membersOnly("profile")}><UserRound size={19} aria-hidden="true" />{user ? "Profile" : "Sign in"}</button>
+  </>;
+
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 text-white">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-orbitron text-3xl font-bold text-cyan-300">GELA</h1>
-        <nav aria-label="Adda dashboard" className="flex flex-wrap items-center gap-3 text-sm">
-          <NotificationBell userId={user.userId} />
-          <button type="button" onClick={() => setPanel("requests")}>Join requests</button>
-          <button type="button" onClick={() => setPanel("leaderboard")}>Leaderboard</button>
-          <button type="button" onClick={() => setPanel("profile")}>
-            {getAvatarEmoji(user.avatar)} {user.displayName}
-          </button>
-          {isSuperAdmin && <button type="button" onClick={() => setPanel("admin")}>Admin</button>}
-          <button type="button" onClick={onLogout}>Sign out</button>
-        </nav>
-      </header>
-
-      <PostComposer userId={user.userId} />
-
-      <section aria-labelledby="adda-feed" className="mt-8 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="adda-feed" className="text-xl font-semibold">Discover Addas</h2>
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            {!location && <button type="button" onClick={showDistances}>Show distances</button>}
-            <select
-              aria-label="Sort Addas"
-              className="rounded border border-cyan-400/30 bg-black px-3 py-2 text-white"
-              value={filter}
-              onChange={(event) => setFilter(event.target.value as FeedFilter)}
-            >
-              <option value="newest">Newest</option>
-              <option value="most_joined">Most joined</option>
-              <option value="most_commented">Most commented</option>
-            </select>
+    <>
+      <header className="gela-header sticky top-0 z-30">
+        <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
+          <button className="gela-brand" aria-label="GELA home" onClick={() => goTo("discover")}><span className="gela-mark"><MapPin size={21} aria-hidden="true" /></span>GELA</button>
+          <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">{navigation}</nav>
+          <div className="flex items-center gap-1">
+            {user && <NotificationBell onOpen={(id) => { setMenuOpen(false); setDraft(null); onOpen(id); }} />}
+            <button type="button" aria-label="Open options" aria-haspopup="dialog"
+              className="gela-icon-button" onClick={() => setMenuOpen(true)}><Menu size={21} aria-hidden="true" /></button>
           </div>
+          {menuOpen && <GelaDialog title="GELA menu" onClose={() => setMenuOpen(false)}><div className="gela-dialog-list">
+            <button className="gela-nav-button justify-start" onClick={() => membersOnly("availability")}><Moon size={18} aria-hidden="true" />I’m free tonight</button>
+            <button className="gela-nav-button justify-start" onClick={() => membersOnly("feedback")}><MessageSquare size={18} aria-hidden="true" />Feedback</button>
+            {user?.isAdmin ? <button className="gela-nav-button justify-start" onClick={() => goTo("admin")}><Shield size={18} aria-hidden="true" />Admin</button>
+              : user?.isModerator && <button className="gela-nav-button justify-start" onClick={() => goTo("moderate")}><Shield size={18} aria-hidden="true" />Moderation</button>}
+            {user && <button className="gela-nav-button justify-start" onClick={() => { goTo("discover"); onSignOut(); }}><Avatar id={user.avatar} name={user.displayName} className="size-6 text-[10px]" />Sign out</button>}
+          </div></GelaDialog>}
         </div>
-        {locationStatus && <p role="status">{locationStatus}</p>}
-        {feed === undefined && <p role="status">Loading Addas…</p>}
-        {feed?.length === 0 && <p>Start an Adda to get the conversation going.</p>}
-        {feed?.map((post) => (
-          <PostCard key={post._id} post={post} currentUserId={user.userId} isSuperAdmin={isSuperAdmin} />
-        ))}
-      </section>
+      </header>
+      <nav className="gela-mobile-nav" aria-label="Mobile navigation">{navigation}</nav>
+      <main className="gela-shell relative mx-auto max-w-5xl space-y-5 px-4 pt-5 sm:px-6 sm:pt-8">
 
-      {panel === "requests" && <JoinRequestsModal isOpen onClose={closePanel} userId={user.userId} />}
-      {panel === "leaderboard" && <LeaderboardModal isOpen onClose={closePanel} />}
-      {panel === "profile" && <ProfileModal isOpen onClose={closePanel} user={user} onUpdate={onProfileUpdate} />}
-      {panel === "admin" && isSuperAdmin && (
-        <SuperAdminPanel isOpen onClose={closePanel} adminUserId={user.userId} />
-      )}
-    </main>
+      {draft && user ? <PostComposer key={draft.mode === "new" ? "new" : draft.mode + draft.adda._id} draft={draft} userId={user.userId}
+        onClose={() => setDraft(null)} onSaved={(id) => { setDraft(null); onOpen(id); }} />
+        : selected ? <>
+          <button className={quiet} onClick={() => onOpen(null)}><ArrowLeft size={17} aria-hidden="true" />Back to Addas</button>
+          {detail === undefined ? <p role="status">Loading Adda…</p> : detail ? card(detail, true) : <p>This Adda is unavailable.</p>}
+        </> : section === "mine" ? <section className="space-y-4">
+          <div className="gela-section-heading">
+            <h1 className="gela-page-title">{mineTab === "saved" ? "Shortlist" : "My Addas"}</h1>
+            <button className={quiet} onClick={() => setMineTab(mineTab === "plans" ? "saved" : "plans")}>
+              {mineTab === "saved" ? "Back to My Addas" : "Shortlist"}
+            </button>
+          </div>
+          {mineTab === "plans" ? <>
+            <div className="gela-browse-controls"><LifecycleTabs label="My Addas status" view={mineView} onChange={setMineView} />{filterButton}</div>
+            {filterSummary}
+            {mineGroups.every(({ query }) => query.status === "Exhausted" && !query.results.length) && <p>No plans in this view.</p>}
+            {mineGroups.filter(({ query }) => query.results.length || query.status !== "Exhausted").map(({ title, query }) => <section className="space-y-2" key={title}>
+              <h2 className="text-lg font-semibold">{title}</h2>
+              {[...new Map(query.results.map((post) => [post._id, post])).values()].sort((a, b) =>
+                mineView === "past" ? b.endsAt - a.endsAt : (a.scheduledTime ?? a.endsAt) - (b.scheduledTime ?? b.endsAt),
+              ).map((post) => card(post))}
+              {query.status === "CanLoadMore" && <button className={button} onClick={() => query.loadMore(16)}>Load more {title.toLowerCase()}</button>}
+              {(query.status === "LoadingFirstPage" || query.status === "LoadingMore") && <p role="status">Loading your plans…</p>}
+            </section>)}
+          </> : <>
+            {saved === undefined && <p role="status">Loading your shortlist…</p>}
+            {saved?.length === 0 && <p>Save an Adda to keep it on your shortlist.</p>}
+            {saved?.map((post) => card(post))}
+          </>}
+        </section> : section === "profile" && user ? <div className="gela-enter grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <ProfileModal user={user} onClose={() => goTo("discover")} onDeleted={onSignOut} />
+          <MemberSettings user={user} />
+        </div> : section === "feedback" && user ? <FeedbackForm onClose={() => goTo("discover")} />
+          : section === "admin" && user?.isAdmin ? <AdminPanel user={user} now={now} onCreateAdda={() => setDraft({ mode: "new" })} onViewAdda={onOpen} />
+          : section === "moderate" && user?.isModerator ? <SuperAdminPanel now={now} />
+          : section === "availability" && user ? <AvailabilityForm now={now}
+            onHost={(locality, activity, start, content) => setDraft({ mode: "new", locality, activity, start, content })} />
+          : <section className="gela-enter space-y-5" aria-labelledby="discover-title">
+            <div className="gela-hero">
+              <img src={journalPhotoUrl("hero")} alt="" className="gela-hero-photo" fetchPriority="high" />
+              <div className="gela-hero-copy">
+                <p className="gela-local-label"><MapPin size={15} aria-hidden="true" />Guwahati</p>
+                <h1 id="discover-title">Aji kot adda?</h1>
+                <div className="gela-actions gela-hero-actions">
+                  <button className={primary} onClick={() => membersOnly("availability")}><Moon size={16} aria-hidden="true" />I’m free tonight</button>
+                </div>
+              </div>
+            </div>
+            <div className="space-y-3">
+              <h2 className="gela-page-title">Discover</h2>
+              <div className="gela-browse-controls"><LifecycleTabs label="Discover status" view={discoverView} onChange={setDiscoverView} />{filterButton}</div>
+              {filterSummary}
+            </div>
+            {feed.status === "LoadingFirstPage" && <p role="status">Loading Addas…</p>}
+            {feed.status === "Exhausted" && !feed.results.length &&
+              <div className={`${panel} space-y-2`}><p>No Addas match these filters.</p>
+                <div className="gela-actions">
+                  {discoverView === "upcoming" && time !== "weekend" && <button className={button} onClick={() => setTime("weekend")}>See this weekend</button>}
+                  <button className={quiet} onClick={() => membersOnly("availability")}>I’m free tonight</button>
+                </div>
+              </div>}
+            <div className="gela-feed-grid">
+              {feed.results.map((post) => card(post))}
+            </div>
+            {feed.status === "CanLoadMore" && <button className={button} onClick={() => feed.loadMore(16)}>Load more</button>}
+            {feed.status === "LoadingMore" && <p role="status">Loading more…</p>}
+          </section>}
+      </main>
+      {filtersOpen && <GelaDialog title="Filter Addas" onClose={() => setFiltersOpen(false)}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="min-w-0 text-sm">Signups<select className={field} value={signupView ? activeView : ""} onChange={(event) => {
+            const value = event.target.value;
+            setActiveView(value === "open" || value === "closed" ? value : "upcoming");
+          }}>
+            <option value="">Any signup status</option><option value="open">Open for signups</option><option value="closed">Signups closed</option>
+          </select></label>
+          {section === "discover" && activeView === "upcoming" && <label className="min-w-0 text-sm">When<select className={field} value={time} onChange={(event) => setTime(event.target.value as FeedTime)}>
+            <option value="all">Any date</option><option value="soon">Happening soon</option><option value="tonight">Tonight</option><option value="weekend">This weekend</option>
+          </select></label>}
+          <label className="min-w-0 text-sm">Locality<select className={field} value={locality} onChange={(event) => setLocality(event.target.value)}>
+            <option value="">All Guwahati</option>{localities.map((item) => <option key={item}>{item}</option>)}
+          </select></label>
+          <label className="min-w-0 text-sm">Activity<select className={field} value={activity} onChange={(event) => setActivity(event.target.value)}>
+            <option value="">All activities</option>{activities.map((item) => <option key={item}>{item}</option>)}
+          </select></label>
+        </div>
+        <div className="gela-actions gela-dialog-actions">
+          {!coordinates && <button className={quiet} onClick={showDistances}><Radar size={16} aria-hidden="true" />Show distances</button>}
+          {filterCount > 0 && <button className={quiet} onClick={() => { setActivity(""); setLocality(""); setTime("all"); if (signupView) setActiveView("upcoming"); }}>Reset</button>}
+          <button className={primary} onClick={() => setFiltersOpen(false)}>Done</button>
+        </div>
+      </GelaDialog>}
+    </>
   );
 }

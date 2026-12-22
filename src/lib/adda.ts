@@ -1,0 +1,51 @@
+import type { FunctionReturnType } from "convex/server";
+import { ConvexError } from "convex/values";
+import type { api } from "../../convex/_generated/api";
+import { day } from "../../shared/adda";
+
+export type Adda = NonNullable<FunctionReturnType<typeof api.posts.getPost>>;
+export type Member = NonNullable<FunctionReturnType<typeof api.auth.loggedInUser>>;
+export const button = "gela-button";
+export const primary = "gela-button gela-primary";
+export const quiet = "gela-button gela-quiet";
+export const field = "gela-field";
+export const panel = "gela-panel";
+
+export function message(error: unknown) {
+  return error instanceof ConvexError && typeof error.data === "string" ? error.data : "Something went wrong. Please try again.";
+}
+
+export function addaUrl(id: string) {
+  const url = new URL(import.meta.env.BASE_URL, window.location.origin);
+  url.searchParams.set("adda", id);
+  return url;
+}
+
+export function formatTime(value: number | null) {
+  return value === null ? "Time to be decided" : new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short",
+    hour: "numeric", minute: "2-digit",
+  }).format(value) + " IST";
+}
+
+export function nextOccurrence(start: number | null, now: number) {
+  if (start === null) return now + day;
+  const week = 7 * day;
+  return start + Math.max(1, Math.floor((now - start) / week) + 1) * week;
+}
+
+export function downloadAddaCalendar(post: Adda) {
+  if (post.scheduledTime === null) return;
+  const date = (value: number) => new Date(value).toISOString().replace(/[-:]|\.\d{3}/g, "");
+  const clean = (value: string) => value.replace(/\\/g, "\\\\").replace(/[;,]/g, "\\$&").replace(/\r\n?|\n/g, "\\n");
+  const contents = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//GELA//Addas//EN", "BEGIN:VEVENT",
+    `UID:${post._id}@gela`, `DTSTAMP:${date(Date.now())}`, `DTSTART:${date(post.scheduledTime)}`, `DTEND:${date(post.endsAt)}`,
+    `SUMMARY:${clean(`${post.activity} in ${post.location}`)}`, `LOCATION:${clean(post.meetingSpot ?? post.location)}`,
+    `URL:${addaUrl(post._id).href}`, "END:VEVENT", "END:VCALENDAR", "",
+  ].join("\r\n");
+  const link = document.createElement("a");
+  link.href = `data:text/calendar;charset=utf-8,${encodeURIComponent(contents)}`;
+  link.download = "gela-adda.ics";
+  link.click();
+}

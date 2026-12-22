@@ -1,82 +1,69 @@
-import { sessionStorageKey } from "./lib/session";
-import { useState, useEffect } from "react";
-import { SplashScreen } from "./components/SplashScreen";
-import { AuthFlow } from "./components/AuthFlow";
-import { AddaDashboard } from "./components/AddaDashboard";
+import { useEffect, useState } from "react";
+import { useConvexAuth, useQuery } from "convex/react";
+import { useAuthActions } from "@convex-dev/auth/react";
 import { Toaster } from "sonner";
-import { Id } from "../convex/_generated/dataModel";
+import { api } from "../convex/_generated/api";
+import { AddaDashboard } from "./components/AddaDashboard";
+import { AuthFlow } from "./components/AuthFlow";
+import { ProfileModal } from "./components/ProfileModal";
 import { ThemeProvider } from "./components/ThemeProvider";
+import { addaUrl, button } from "./lib/adda";
+import { sessionStorageKey } from "./lib/session";
 
-type AppState = "splash" | "auth" | "dashboard";
+function pageFromUrl() {
+  return new URLSearchParams(window.location.search).get("adda");
+}
 
 export default function App() {
-  const [appState, setAppState] = useState<AppState>("splash");
-  const [currentUser, setCurrentUser] = useState<{
-    userId: Id<"users">;
-    username: string;
-    displayName: string;
-    avatar: string;
-  } | null>(null);
+  const [selected, setSelected] = useState(pageFromUrl);
+  const [screen, setScreen] = useState<"auth" | "dashboard">("dashboard");
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const { signOut } = useAuthActions();
+  const user = useQuery(api.auth.loggedInUser, isAuthenticated ? {} : "skip");
 
-  // Check for stored user on app load
   useEffect(() => {
     localStorage.removeItem("gela_user");
-    const storedUser = localStorage.getItem(sessionStorageKey);
-    if (storedUser) {
-      try {
-        const userData = JSON.parse(storedUser);
-        setCurrentUser(userData);
-        setAppState("dashboard");
-      } catch (error) {
-        localStorage.removeItem(sessionStorageKey);
-      }
-    }
+    localStorage.removeItem(sessionStorageKey);
+    const onBack = () => {
+      setSelected(pageFromUrl());
+      setScreen("dashboard");
+    };
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
   }, []);
 
-  const handleLogin = (userData: { userId: Id<"users">; username: string; displayName: string; avatar: string }) => {
-    setCurrentUser(userData);
-    localStorage.setItem(sessionStorageKey, JSON.stringify(userData));
-    setAppState("dashboard");
-  };
+  function openAdda(id: string | null) {
+    const url = id ? addaUrl(id) : new URL(import.meta.env.BASE_URL, window.location.origin);
+    if (pageFromUrl() !== id) window.history.pushState(null, "", url);
+    setSelected(id);
+    setScreen("dashboard");
+  }
 
-  const handleLogout = () => {
-    setCurrentUser(null);
-    localStorage.removeItem(sessionStorageKey);
-    setAppState("splash");
-  };
+  let content;
+  if (isLoading || (isAuthenticated && user === undefined)) {
+    content = <p role="status" className="mx-auto max-w-xl px-4 py-14">Loading GELA…</p>;
+  } else if (isAuthenticated && user === null) {
+    content = <main className="mx-auto max-w-xl space-y-3 px-4 py-14">
+      <p>This account is unavailable. Sign out to browse public Addas.</p>
+      <button className={button} onClick={() => void signOut()}>Sign out</button>
+    </main>;
+  } else if (user?.needsProfileSetup) {
+    content = <main className="gela-enter mx-auto max-w-xl px-4 py-6 sm:py-12">
+      <ProfileModal key={user.userId} user={user} setup
+        onClose={() => { setScreen("dashboard"); void signOut(); }} onSaved={() => setScreen("dashboard")} />
+    </main>;
+  } else if (screen === "auth" && !user) {
+    content = <AuthFlow onBack={() => setScreen("dashboard")} />;
+  } else {
+    content = <AddaDashboard user={user ?? null} selected={selected} onOpen={openAdda}
+      onSignIn={() => setScreen("auth")} onSignOut={() => { setScreen("dashboard"); void signOut(); }} />;
+  }
 
   return (
     <ThemeProvider>
-      <div className="min-h-screen bg-gradient-to-br from-purple-900 via-blue-900 to-black overflow-hidden">
-        {appState === "splash" && (
-          <SplashScreen onEnterAdda={() => setAppState("auth")} />
-        )}
-
-        {appState === "auth" && (
-          <AuthFlow
-            onLogin={handleLogin}
-            onBack={() => setAppState("splash")}
-          />
-        )}
-
-        {appState === "dashboard" && currentUser && (
-          <AddaDashboard
-            user={currentUser}
-            onProfileUpdate={handleLogin}
-            onLogout={handleLogout}
-          />
-        )}
-
-        <Toaster
-          theme="dark"
-          toastOptions={{
-            style: {
-              background: 'rgba(0, 0, 0, 0.8)',
-              border: '1px solid #00FFFF',
-              color: '#00FFFF',
-            }
-          }}
-        />
+      <div className="gela-app">
+        {content}
+        <Toaster theme="light" position="top-center" closeButton />
       </div>
     </ThemeProvider>
   );

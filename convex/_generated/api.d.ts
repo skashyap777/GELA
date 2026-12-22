@@ -13,9 +13,15 @@ import type {
   FilterApi,
   FunctionReference,
 } from "convex/server";
+import type * as addaDetails from "../addaDetails.js";
+import type * as admin from "../admin.js";
 import type * as auth from "../auth.js";
+import type * as availability from "../availability.js";
 import type * as crons from "../crons.js";
+import type * as gameResults from "../gameResults.js";
 import type * as http from "../http.js";
+import type * as identity from "../identity.js";
+import type * as invites from "../invites.js";
 import type * as joinRequests from "../joinRequests.js";
 import type * as leaderboard from "../leaderboard.js";
 import type * as notifications from "../notifications.js";
@@ -33,9 +39,15 @@ import type * as users from "../users.js";
  * ```
  */
 declare const fullApi: ApiFromModules<{
+  addaDetails: typeof addaDetails;
+  admin: typeof admin;
   auth: typeof auth;
+  availability: typeof availability;
   crons: typeof crons;
+  gameResults: typeof gameResults;
   http: typeof http;
+  identity: typeof identity;
+  invites: typeof invites;
   joinRequests: typeof joinRequests;
   leaderboard: typeof leaderboard;
   notifications: typeof notifications;

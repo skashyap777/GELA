@@ -1,70 +1,45 @@
-import { motion } from "framer-motion";
+﻿import { Check } from "lucide-react";
 
-interface AvatarSelectorProps {
-  selectedAvatar: string;
-  onSelect: (avatar: string) => void;
-}
+const avatars = [
+  ["girl1", "Warm smile"], ["boy1", "Starry-eyed"], ["girl2", "Wink"], ["boy2", "Shy smile"],
+  ["boy3", "Sleepy"], ["girl3", "Surprised"], ["boy4", "Laughing"], ["girl4", "Curious"],
+  ["girl5", "Determined"], ["boy5", "Blushing"], ["girl6", "Cheeky"], ["boy6", "Content"],
+  ["girl7", "Thoughtful"], ["boy7", "Puffed cheeks"], ["girl8", "Sunglasses"], ["boy8", "Bright-eyed grin"],
+] as const;
 
-const FACE_AVATARS = [
-  { id: "boy1", emoji: "👦🏽" },
-  { id: "girl1", emoji: "👧🏽" },
-  { id: "boy2", emoji: "🧑🏽" },
-  { id: "girl2", emoji: "👩🏽" },
-  { id: "boy3", emoji: "👨🏽" },
-  { id: "girl3", emoji: "👱🏽‍♀️" },
-  { id: "boy4", emoji: "👱🏽‍♂️" },
-  { id: "girl4", emoji: "👩🏽‍🦱" },
-  { id: "boy5", emoji: "👨🏽‍🦱" },
-  { id: "girl5", emoji: "👩🏽‍🦳" },
-  { id: "boy6", emoji: "👨🏽‍🦳" },
-  { id: "girl6", emoji: "👩🏽‍🦲" },
-  { id: "boy7", emoji: "👨🏽‍🦲" },
-  { id: "girl7", emoji: "🧔🏽‍♀️" },
-  { id: "boy8", emoji: "🧔🏽‍♂️" },
-  { id: "girl8", emoji: "👸🏽" },
-];
+const avatarSheet = `${import.meta.env.BASE_URL}avatar-expressions.jpg`;
 
-export function AvatarSelector({ selectedAvatar, onSelect }: AvatarSelectorProps) {
+export function Avatar({ id, name, className = "size-9" }: { id?: string; name: string; className?: string }) {
+  const index = avatars.findIndex(([value]) => value === id);
+  const tile = index < 0 ? 1 : index;
+  const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => [...part][0] ?? "").join("");
   return (
-    <div className="space-y-4">
-      <h3 className="text-lg font-semibold text-cyan-400 font-rajdhani">
-        Choose Your Vibe ✨
-      </h3>
-      
-      <div className="grid grid-cols-4 gap-3 max-h-48 overflow-y-auto">
-        {FACE_AVATARS.map((avatar) => (
-          <motion.button
-            key={avatar.id}
-            onClick={() => onSelect(avatar.id)}
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.95 }}
-            className={`
-              relative p-3 rounded-xl border-2 transition-all duration-300
-              ${selectedAvatar === avatar.id 
-                ? 'border-cyan-400 bg-cyan-400/20' 
-                : 'border-gray-600 hover:border-gray-400 bg-black/30'
-              }
-            `}
-          >
-            <div className="text-3xl">{avatar.emoji}</div>
-            
-            {selectedAvatar === avatar.id && (
-              <motion.div
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                className="absolute -top-1 -right-1 w-4 h-4 bg-cyan-400 rounded-full flex items-center justify-center"
-              >
-                <span className="text-black text-xs">✓</span>
-              </motion.div>
-            )}
-          </motion.button>
-        ))}
-      </div>
-    </div>
+    <span aria-hidden="true" className={`gela-avatar inline-grid shrink-0 place-items-center rounded-full font-bold uppercase ${className}`}>
+      {initials || "G"}
+      <span className="gela-avatar-art" style={{
+        backgroundImage: `url("${avatarSheet}")`,
+        backgroundPosition: `${(tile % 4) * 100 / 3}% ${Math.floor(tile / 4) * 100 / 3}%`,
+      }} />
+    </span>
   );
 }
 
-export function getAvatarEmoji(avatarId: string): string {
-  const avatar = FACE_AVATARS.find(a => a.id === avatarId);
-  return avatar?.emoji || "🧑🏽";
+export function AvatarSelector({ selectedAvatar, onSelect, name = "GELA" }: {
+  selectedAvatar: string; onSelect: (avatar: string) => void; name?: string;
+}) {
+  return (
+    <fieldset className="gela-avatar-picker min-w-0">
+      <legend className="mb-2 font-semibold">Choose an avatar</legend>
+      <div className="gela-avatar-grid">
+        {avatars.map(([id, expression]) => (
+          <button type="button" key={id} aria-label={expression} title={expression}
+            aria-pressed={selectedAvatar === id} onClick={() => onSelect(id)}
+            className="gela-avatar-option">
+            <Avatar id={id} name={name} className="size-10 text-xs" />
+            {selectedAvatar === id && <span className="gela-avatar-check"><Check size={12} aria-hidden="true" /></span>}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
 }

@@ -1,210 +1,104 @@
-import { v } from "convex/values";
-import { query, mutation, internalMutation } from "./_generated/server";
-import { Id } from "./_generated/dataModel";
+import { ConvexError, v } from "convex/values";
+import { getAuthSessionId } from "@convex-dev/auth/server";
+import { Scrypt } from "lucia";
+import { mutation, type MutationCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { isAdmin, requireViewer, viewer } from "./identity";
+import { activities, localities, normalizeInstagramHandle } from "../shared/adda";
+import { planChanged } from "./notifications";
+import { inviteDigest } from "./invites";
 
-export const checkUsername = query({
-  args: { username: v.string() },
-  handler: async (ctx, args) => {
-    const existingUser = await ctx.db
-      .query("users")
-      .withIndex("by_username", (q) => q.eq("username", args.username))
-      .unique();
-    
-    return { available: !existingUser };
-  },
-});
+function passwordAccount(ctx: MutationCtx, username: string) {
+  return ctx.db.query("authAccounts").withIndex("providerAndAccountId", (q) =>
+    q.eq("provider", "password").eq("providerAccountId", `${username}@gela.invalid`)).unique();
+}
 
-export const createUser = mutation({
-  args: {
-    username: v.string(),
-    displayName: v.string(),
-    avatar: v.string(),
-  },
-  handler: async (ctx, args) => {
-    // Check if username already exists
-    const existingUser = await ctx.db
-      .query("users")
-      .withIndex("by_username", (q) => q.eq("username", args.username))
-      .unique();
-    
-    if (existingUser) {
-      throw new Error("Username already taken");
+export const createRecoveryCode = mutation({
+  args: { password: v.string() },
+  handler: async (ctx, { password }) => {
+    const user = await requireViewer(ctx);
+    if (isAdmin(user)) throw new ConvexError("Use the deployment owner’s recovery procedure for admin access.");
+    const now = Date.now();
+    const windowStart = user.recoveryWindow ?? 0;
+    const inWindow = now - windowStart < 5 * 60_000;
+    const failures = inWindow ? user.recoveryFailures ?? 0 : 0;
+    if (failures >= 5) return { error: "Too many attempts. Wait five minutes." };
+    const account = await passwordAccount(ctx, user.username);
+    if (!account?.secret || account.userId !== user._id || password.length > 128 || !await new Scrypt().verify(account.secret, password)) {
+      await ctx.db.patch(user._id, { recoveryWindow: inWindow ? windowStart : now, recoveryFailures: failures + 1 });
+      return { error: "Check your current password." };
     }
-
-    // Check if this is the superadmin username
-    const isSuperAdmin = args.username === "DEADLYPRIEST21/01/1999";
-
-    // Create new user
-    const userId = await ctx.db.insert("users", {
-      username: args.username,
-      displayName: args.displayName,
-      avatar: args.avatar,
-      lastActive: Date.now(),
-      isSuperAdmin: isSuperAdmin,
-    });
-
-    return { userId, username: args.username, displayName: args.displayName, avatar: args.avatar, isSuperAdmin };
+    const code = crypto.randomUUID();
+    await ctx.db.patch(user._id, { recoveryDigest: await inviteDigest(code), recoveryWindow: undefined, recoveryFailures: undefined });
+    return { code };
   },
 });
 
-export const loginUser = mutation({
-  args: { username: v.string() },
+export const recoverAccount = mutation({
+  args: { username: v.string(), code: v.string(), password: v.string() },
   handler: async (ctx, args) => {
-    const user = await ctx.db
-      .query("users")
-      .withIndex("by_username", (q) => q.eq("username", args.username))
-      .unique();
-    
-    if (!user) {
-      throw new Error("Username not found");
-    }
-
-    // Update last active
-    await ctx.db.patch(user._id, {
-      lastActive: Date.now(),
-    });
-
-    return { 
-      userId: user._id, 
-      username: user.username, 
-      displayName: user.displayName,
-      avatar: user.avatar || "boy1",
-      isSuperAdmin: user.isSuperAdmin || false
-    };
+    const username = args.username.trim().toLowerCase();
+    const code = args.code.trim();
+    if (!/^[a-z0-9_]{3,24}$/.test(username) || !/^[a-f0-9-]{36}$/.test(code) ||
+      args.password.length < 8 || args.password.length > 128) return false;
+    const account = await passwordAccount(ctx, username);
+    const user = account ? await ctx.db.get(account.userId) : null;
+    if (!account || !user?.recoveryDigest || isAdmin(user) || user.suspended || user.deleting ||
+      await inviteDigest(code) !== user.recoveryDigest) return false;
+    const cutoff = Date.now();
+    await ctx.db.patch(account._id, { secret: await new Scrypt().hash(args.password) });
+    await ctx.db.patch(user._id, { recoveryDigest: undefined, sessionsRevokedAt: cutoff, keptSessionId: undefined });
+    await ctx.scheduler.runAfter(0, internal.admin.revokeMemberSessions, { id: user._id, cutoff });
+    return true;
   },
 });
 
-export const getCurrentUser = query({
-  args: { userId: v.id("users") },
-  handler: async (ctx, args) => {
-    return await ctx.db.get(args.userId);
+export const signOutOtherDevices = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireViewer(ctx);
+    const keep = await getAuthSessionId(ctx);
+    const session = keep ? await ctx.db.get(keep) : null;
+    if (!keep || session?.userId !== user._id) throw new ConvexError("Sign in again before changing session access.");
+    const cutoff = Date.now();
+    await ctx.db.patch(user._id, { sessionsRevokedAt: cutoff, keptSessionId: keep });
+    await ctx.scheduler.runAfter(0, internal.admin.revokeMemberSessions, { id: user._id, cutoff, keep });
   },
 });
 
 export const updateProfile = mutation({
-  args: {
-    userId: v.id("users"),
-    displayName: v.string(),
-    avatar: v.string(),
-  },
+  args: { displayName: v.string(), avatar: v.string(), instagramHandle: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    await ctx.db.patch(args.userId, {
-      displayName: args.displayName,
-      avatar: args.avatar,
+    const user = await viewer(ctx);
+    if (!user) throw new ConvexError("Sign in before setting up a profile.");
+    const displayName = args.displayName.trim();
+    const avatar = args.avatar;
+    if (!displayName || displayName.length > 48) throw new ConvexError("Enter a display name of up to 48 characters.");
+    if (displayName.toLowerCase() === user.username.toLowerCase()) throw new ConvexError("Choose a display name different from your sign-in username.");
+    if (!/^(boy|girl)[1-8]$/.test(avatar)) throw new ConvexError("Choose an available avatar.");
+    const handle = args.instagramHandle === undefined ? undefined : normalizeInstagramHandle(args.instagramHandle);
+    if (handle === null) throw new ConvexError("Enter an Instagram username using up to 30 letters, numbers, underscores, or periods.");
+    await ctx.db.patch(user._id, {
+      displayName, avatar, lastActive: Date.now(), profileCompleted: true,
+      ...(handle === undefined ? {} : { instagramHandle: handle || undefined }),
     });
-    
-    return { success: true };
   },
 });
 
-export const deleteAccount = mutation({
-  args: { userId: v.id("users") },
-  handler: async (ctx, args) => {
-    // Delete user's posts
-    const userPosts = await ctx.db
-      .query("posts")
-      .withIndex("by_author", (q) => q.eq("authorId", args.userId))
-      .collect();
-    
-    for (const post of userPosts) {
-      // Delete comments on this post
-      const comments = await ctx.db
-        .query("comments")
-        .withIndex("by_post", (q) => q.eq("postId", post._id))
-        .collect();
-      
-      for (const comment of comments) {
-        await ctx.db.delete(comment._id);
-      }
-      
-      // Delete shares of this post
-      const shares = await ctx.db
-        .query("shares")
-        .withIndex("by_post", (q) => q.eq("postId", post._id))
-        .collect();
-      
-      for (const share of shares) {
-        await ctx.db.delete(share._id);
-      }
-      
-      await ctx.db.delete(post._id);
-    }
-    
-    // Delete user's comments on other posts
-    const userComments = await ctx.db
-      .query("comments")
-      .filter((q) => q.eq(q.field("authorId"), args.userId))
-      .collect();
-    
-    for (const comment of userComments) {
-      await ctx.db.delete(comment._id);
-      
-      // Update comment count on the post
-      const post = await ctx.db.get(comment.postId);
-      if (post) {
-        await ctx.db.patch(comment.postId, {
-          commentCount: Math.max(0, (post.commentCount || 1) - 1),
-        });
-      }
-    }
-    
-    // Delete user's shares
-    const userShares = await ctx.db
-      .query("shares")
-      .withIndex("by_user", (q) => q.eq("userId", args.userId))
-      .collect();
-    
-    for (const share of userShares) {
-      await ctx.db.delete(share._id);
-      
-      // Update share count on the post
-      const post = await ctx.db.get(share.postId);
-      if (post) {
-        await ctx.db.patch(share.postId, {
-          shareCount: Math.max(0, (post.shareCount || 1) - 1),
-        });
-      }
-    }
-    
-    // Remove user from participants in posts
-    const allPosts = await ctx.db.query("posts").collect();
-    for (const post of allPosts) {
-      if (post.participants?.includes(args.userId)) {
-        await ctx.db.patch(post._id, {
-          participants: post.participants.filter(id => id !== args.userId),
-        });
-      }
-    }
-    
-    // Finally delete the user
-    await ctx.db.delete(args.userId);
-    
-    return { success: true };
-  },
-});
+export const setAlerts = mutation({ args: { locality: v.optional(v.string()), activity: v.optional(v.string()) },
+  handler: async (ctx, { locality, activity }) => {
+    const user = await requireViewer(ctx);
+    if ((locality === undefined) !== (activity === undefined) ||
+        (locality && !localities.some((value) => value === locality)) ||
+        (activity && !activities.some((value) => value === activity))) throw new ConvexError("Choose a locality and activity.");
+    await ctx.db.patch(user._id, { alertLocality: locality, alertActivity: activity });
+}});
 
-export const cleanupInactiveUsers = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    const fifteenDaysAgo = Date.now() - (15 * 24 * 60 * 60 * 1000);
-    
-    const inactiveUsers = await ctx.db
-      .query("users")
-      .withIndex("by_last_active", (q) => q.lt("lastActive", fifteenDaysAgo))
-      .collect();
-    
-    for (const user of inactiveUsers) {
-      await ctx.db.delete(user._id);
-    }
-    
-    return { deletedCount: inactiveUsers.length };
-  },
-});
-
-export const checkIsSuperAdmin = query({
-  args: { userId: v.id("users") },
-  handler: async (ctx, args) => {
-    const user = await ctx.db.get(args.userId);
-    return user?.isSuperAdmin || false;
-  },
-});
+export const deleteAccount = mutation({ args: {}, handler: async (ctx) => {
+  const user = await requireViewer(ctx);
+  if (isAdmin(user)) throw new ConvexError("Remove admin access before deleting this account.");
+  const cutoff = Date.now();
+  await ctx.db.patch(user._id, { suspended: true, deleting: true, sessionsRevokedAt: cutoff, keptSessionId: undefined });
+  await ctx.scheduler.runAfter(0, internal.admin.revokeMemberSessions, { id: user._id, cutoff });
+  await ctx.scheduler.runAfter(0, internal.admin.purgeMember, { id: user._id });
+}});

@@ -8,9 +8,11 @@
     "dev:frontend": "vite --open",
     "dev:backend": "convex dev",
     "build": "vite build",
-    "lint": "tsc -p convex -noEmit --pretty false && tsc -p . -noEmit --pretty false && convex dev --once && vite build"
+    "lint": "tsc -p convex -noEmit --pretty false && tsc -p . -noEmit --pretty false && convex dev --once && vite build",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@auth/core": "0.37.4",
     "@convex-dev/auth": "^0.0.80",
     "@tiptap/extension-link": "^3.19.0",
     "@tiptap/extension-placeholder": "^3.19.0",
@@ -19,7 +21,9 @@
     "clsx": "^2.1.1",
     "convex": "^1.24.2",
     "framer-motion": "^12.23.24",
+    "lucia": "3.2.2",
     "lucide-react": "^0.563.0",
+    "otpauth": "^9.4.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "sonner": "^2.0.3",
@@ -32,6 +36,7 @@
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "~10",
+    "convex-test": "0.0.41",
     "dotenv": "^16.4.7",
     "eslint": "^9.21.0",
     "eslint-plugin-react-hooks": "^5.1.0",
@@ -43,6 +48,7 @@
     "tailwindcss": "~3",
     "typescript": "~5.7.2",
     "typescript-eslint": "^8.24.1",
-    "vite": "^6.2.0"
+    "vite": "^6.2.0",
+    "vitest": "4.0.0"
   }
 }

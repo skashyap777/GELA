@@ -1,188 +1,129 @@
-import { v } from "convex/values";
-import { query, mutation, internalMutation } from "./_generated/server";
-import { internal } from "./_generated/api";
+import { ConvexError, v } from "convex/values";
+import { mutation, query } from "./_generated/server";
+import { endOf, guestsOf, planStatus, requestFor, signupsOpen, spotsLeft, visibleHost } from "./addaDetails";
+import { blockedBetween, publicProfile, requireViewer } from "./identity";
+import { notify } from "./notifications";
+import { day, hour } from "../shared/adda";
 
-export const requestToJoin = internalMutation({
-  args: {
-    postId: v.id("posts"),
-    userId: v.id("users"),
-  },
-  handler: async (ctx, args) => {
-    const post = await ctx.db.get(args.postId);
-    if (!post) throw new Error("Post not found");
-
-    // Check if user is the author
-    if (post.authorId === args.userId) {
-      return { error: "You cannot join your own adda" };
-    }
-
-    // Check daily limit
-    const user = await ctx.db.get(args.userId);
-    if (!user) throw new Error("User not found");
-
-    const today = new Date().toDateString();
-    const userLastReset = user.lastDayReset ? new Date(user.lastDayReset).toDateString() : null;
-    
-    let dailyCount = 0;
-    if (userLastReset === today) {
-      dailyCount = user.dailyAddasJoined || 0;
-    }
-
-    if (dailyCount >= 3) {
-      return { error: "Daily limit reached! You can only join 3 addas per day." };
-    }
-
-    // Check if already requested or joined
-    const existingRequest = await ctx.db
-      .query("joinRequests")
-      .withIndex("by_post", (q) => q.eq("postId", args.postId))
-      .filter((q) => q.eq(q.field("userId"), args.userId))
-      .unique();
-
-    if (existingRequest) {
-      if (existingRequest.status === "pending") {
-        return { error: "Join request already sent" };
-      }
-      if (existingRequest.status === "approved") {
-        return { error: "You're already part of this adda" };
-      }
-    }
-
-    // Create join request
-    await ctx.db.insert("joinRequests", {
-      postId: args.postId,
-      userId: args.userId,
-      status: "pending",
-      timestamp: Date.now(),
-    });
-
-    // Update post's join request count
-    await ctx.db.patch(args.postId, {
-      joinRequestsCount: (post.joinRequestsCount || 0) + 1,
-    });
-
-    // Notify post author
-    const requester = await ctx.db.get(args.userId);
-    await ctx.runMutation(internal.notifications.createNotification, {
-      userId: post.authorId,
-      type: "join_request",
-      title: "New Join Request! 🤝",
-      message: `${requester?.displayName || "Someone"} wants to join your adda at ${post.location}`,
-      relatedPostId: args.postId,
-      relatedUserId: args.userId,
-    });
-
-    return { success: true };
-  },
-});
+export const requestToJoin = mutation({ args: { id: v.id("posts") }, handler: async (ctx, { id }) => {
+  const user = await requireViewer(ctx);
+  const post = await ctx.db.get(id);
+  const now = Date.now();
+  if (!post || planStatus(post, now) !== "open" || !await visibleHost(ctx, post, user)) {
+    throw new ConvexError("This Adda is unavailable.");
+  }
+  const previous = await requestFor(ctx, id, user._id);
+  if (guestsOf(post).has(user._id)) return "approved" as const;
+  if (previous?.status === "pending" || previous?.status === "waitlisted") return previous.status;
+  if (!signupsOpen(post, now)) throw new ConvexError("The host has closed signups.");
+  if (previous?.status === "rejected") throw new ConvexError("The host declined this request.");
+  if (previous && now - previous.timestamp < 60_000) throw new ConvexError("Wait a minute before requesting again.");
+  const recent = await ctx.db.query("joinRequests").withIndex("by_user_time", (q) =>
+    q.eq("userId", user._id).gte("timestamp", now - hour)).take(12);
+  if (recent.length >= 12) throw new ConvexError("You’ve reached the request limit for this hour.");
+  const active = await ctx.db.query("joinRequests").withIndex("by_post", (q) => q.eq("postId", id))
+    .filter((q) => q.or(q.eq(q.field("status"), "pending"), q.eq(q.field("status"), "waitlisted"))).take(100);
+  if (active.length >= 100) throw new ConvexError("This Adda’s request list is full.");
+  const status = spotsLeft(post) === 0 ? "waitlisted" as const : "pending" as const;
+  if (previous) await ctx.db.patch(previous._id, { status, timestamp: now, respondedAt: undefined, attended: undefined });
+  else await ctx.db.insert("joinRequests", { postId: id, userId: user._id, status, timestamp: now });
+  await ctx.db.patch(id, {
+    joinRequestsCount: (post.joinRequestsCount ?? 0) + (status === "pending" ? 1 : 0),
+    requestCount: (post.requestCount ?? 0) + (previous ? 0 : 1),
+  });
+  await notify(ctx, post.authorId, "join_request", status === "waitlisted" ? "New waitlist request" : "New join request",
+    "Someone wants to join your Adda.", id, user._id);
+  return status;
+}});
 
 export const respondToJoinRequest = mutation({
-  args: {
-    requestId: v.id("joinRequests"),
-    response: v.union(v.literal("approved"), v.literal("rejected")),
-  },
-  handler: async (ctx, args) => {
-    const request = await ctx.db.get(args.requestId);
-    if (!request) throw new Error("Request not found");
-
-    const post = await ctx.db.get(request.postId);
-    if (!post) throw new Error("Post not found");
-
-    // Update request status
-    await ctx.db.patch(args.requestId, {
-      status: args.response,
-      respondedAt: Date.now(),
-    });
-
-    if (args.response === "approved") {
-      // Add user to participants
-      const participants = post.participants || [post.authorId];
-      await ctx.db.patch(request.postId, {
-        participants: [...participants, request.userId],
-      });
-
-      // Update user's daily and monthly counts
-      const user = await ctx.db.get(request.userId);
-      if (user) {
-        const today = new Date().toDateString();
-        const userLastReset = user.lastDayReset ? new Date(user.lastDayReset).toDateString() : null;
-        
-        let dailyCount = 0;
-        if (userLastReset === today) {
-          dailyCount = user.dailyAddasJoined || 0;
-        }
-
-        const currentMonth = new Date().toISOString().slice(0, 7); // "2024-01"
-        const userLastMonthReset = user.lastMonthReset ? new Date(user.lastMonthReset).toISOString().slice(0, 7) : null;
-        
-        let monthlyCount = 0;
-        if (userLastMonthReset === currentMonth) {
-          monthlyCount = user.monthlyAddasJoined || 0;
-        }
-
-        await ctx.db.patch(request.userId, {
-          dailyAddasJoined: dailyCount + 1,
-          lastDayReset: Date.now(),
-          monthlyAddasJoined: monthlyCount + 1,
-          lastMonthReset: Date.now(),
-          totalAddasJoined: (user.totalAddasJoined || 0) + 1,
-        });
-      }
-
-      // Notify requester of approval
-      await ctx.runMutation(internal.notifications.createNotification, {
-        userId: request.userId,
-        type: "request_approved",
-        title: "Join Request Approved! 🎉",
-        message: `Your request to join the adda at ${post.location} was approved!`,
-        relatedPostId: request.postId,
-      });
-    } else {
-      // Notify requester of rejection
-      await ctx.runMutation(internal.notifications.createNotification, {
-        userId: request.userId,
-        type: "request_rejected",
-        title: "Join Request Declined 😔",
-        message: `Your request to join the adda at ${post.location} was declined.`,
-        relatedPostId: request.postId,
-      });
+  args: { requestId: v.id("joinRequests"), response: v.union(v.literal("approved"), v.literal("rejected")) },
+  handler: async (ctx, { requestId, response }) => {
+    const host = await requireViewer(ctx);
+    const request = await ctx.db.get(requestId);
+    const post = request ? await ctx.db.get(request.postId) : null;
+    if (!request || !post || post.authorId !== host._id) throw new ConvexError("Only the host can respond.");
+    if (request.status === response) return;
+    const guest = await ctx.db.get(request.userId);
+    if (!guest || guest.suspended || await blockedBetween(ctx, host._id, request.userId) ||
+        (request.status !== "pending" && request.status !== "waitlisted") || planStatus(post, Date.now()) !== "open" ||
+        (await requestFor(ctx, post._id, request.userId))?._id !== requestId) throw new ConvexError("This request is no longer open.");
+    const participants = guestsOf(post);
+    if (response === "approved" && !participants.has(request.userId) && spotsLeft(post) === 0) {
+      throw new ConvexError("This Adda is full. Approve the guest when a spot opens.");
     }
-
-    // Update post's join request count
-    await ctx.db.patch(request.postId, {
-      joinRequestsCount: Math.max(0, (post.joinRequestsCount || 1) - 1),
+    if (response === "approved") participants.add(request.userId);
+    const respondedAt = Date.now();
+    const newApproval = response === "approved" && request.approvedAt === undefined;
+    await ctx.db.patch(requestId, {
+      status: response, respondedAt, approvedAt: newApproval ? respondedAt : request.approvedAt,
     });
-
-    return { success: true };
+    await ctx.db.patch(post._id, {
+      participants: [...participants],
+      joinRequestsCount: Math.max(0, (post.joinRequestsCount ?? 0) - (request.status === "pending" ? 1 : 0)),
+      approvalCount: (post.approvalCount ?? 0) + (newApproval ? 1 : 0),
+    });
+    await notify(ctx, request.userId, response === "approved" ? "request_approved" : "request_rejected",
+      response === "approved" ? "You’re going!" : "Join request declined",
+      response === "approved" ? "Open the Adda for meeting details." : "You can find other plans in Discover.", post._id);
   },
 });
 
-export const getPendingRequests = query({
-  args: { userId: v.id("users") },
-  handler: async (ctx, args) => {
-    // Get posts authored by this user
-    const userPosts = await ctx.db
-      .query("posts")
-      .withIndex("by_author", (q) => q.eq("authorId", args.userId))
-      .collect();
-
-    const requests = [];
-    for (const post of userPosts) {
-      const postRequests = await ctx.db
-        .query("joinRequests")
-        .withIndex("by_post_and_status", (q) => q.eq("postId", post._id).eq("status", "pending"))
-        .collect();
-
-      for (const request of postRequests) {
-        const requester = await ctx.db.get(request.userId);
-        requests.push({
-          ...request,
-          post,
-          requester,
-        });
-      }
+export const leave = mutation({ args: { id: v.id("posts") }, handler: async (ctx, { id }) => {
+  const user = await requireViewer(ctx);
+  const post = await ctx.db.get(id);
+  if (!post || post.authorId === user._id || planStatus(post, Date.now()) !== "open") {
+    throw new ConvexError("This Adda cannot be left now.");
+  }
+  const request = await requestFor(ctx, id, user._id);
+  const guests = guestsOf(post);
+  const freedSeat = guests.delete(user._id);
+  if (!freedSeat && request?.status !== "pending" && request?.status !== "waitlisted") return;
+  if (request) await ctx.db.patch(request._id, { status: freedSeat ? "left" : "withdrawn", respondedAt: Date.now() });
+  await ctx.db.patch(id, {
+    participants: [...guests],
+    joinRequestsCount: Math.max(0, (post.joinRequestsCount ?? 0) - (request?.status === "pending" ? 1 : 0)),
+  });
+  if (freedSeat && spotsLeft(post) === 0) {
+    const next = await ctx.db.query("joinRequests").withIndex("by_post_and_status", (q) =>
+      q.eq("postId", id).eq("status", "waitlisted")).first();
+    if (next) {
+      await notify(ctx, post.authorId, "seat_available", "A spot opened up", "You can approve a waitlisted request.", id);
+      await notify(ctx, next.userId, "seat_available", "A spot opened up", "The host can now review the waitlist.", id);
     }
+  }
+}});
 
-    return requests.sort((a, b) => b.timestamp - a.timestamp);
-  },
-});
+export const confirmAttendance = mutation({ args: { id: v.id("posts") }, handler: async (ctx, { id }) => {
+  const user = await requireViewer(ctx);
+  const post = await ctx.db.get(id);
+  const request = await requestFor(ctx, id, user._id);
+  const now = Date.now();
+  if (!post || !await visibleHost(ctx, post, user) || post.scheduledTime === undefined || planStatus(post, now) !== "completed" ||
+      now >= endOf(post) + 7 * day || request?.status !== "approved" || !guestsOf(post).has(user._id)) {
+    throw new ConvexError("Attendance can only be confirmed by guests after their Adda.");
+  }
+  if (request.attended) return;
+  await ctx.db.patch(request._id, { attended: true });
+  const returning = user.firstAttendanceAt !== undefined;
+  if (!returning) await ctx.db.patch(user._id, { firstAttendanceAt: now });
+  await ctx.db.patch(id, {
+    attendanceCount: (post.attendanceCount ?? 0) + 1,
+    repeatAttendanceCount: (post.repeatAttendanceCount ?? 0) + (returning ? 1 : 0),
+  });
+}});
+
+export const getPendingRequests = query({ args: { postId: v.id("posts") }, handler: async (ctx, { postId }) => {
+  const host = await requireViewer(ctx);
+  const post = await ctx.db.get(postId);
+  if (!post || post.authorId !== host._id || planStatus(post, Date.now()) !== "open") return [];
+  const rows = await ctx.db.query("joinRequests").withIndex("by_post", (q) => q.eq("postId", postId))
+    .filter((q) => q.or(q.eq(q.field("status"), "pending"), q.eq(q.field("status"), "waitlisted"))).take(100);
+  const items = await Promise.all(rows.map(async (request) => {
+    const guest = await ctx.db.get(request.userId);
+    if (!guest || guest.suspended || await blockedBetween(ctx, host._id, request.userId) ||
+        (await requestFor(ctx, postId, request.userId))?._id !== request._id) return null;
+    return { id: request._id, status: request.status, requester: publicProfile(guest) };
+  }));
+  return items.filter((item) => item !== null);
+}});
