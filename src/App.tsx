@@ -57,10 +57,10 @@ export default function App() {
     setScreen("dashboard");
   }
 
+  if (isLoading || (isAuthenticated && user === undefined)) return null;
+
   let content;
-  if (isLoading || (isAuthenticated && user === undefined)) {
-    content = <p role="status" className="mx-auto max-w-xl px-4 py-14">Loading Godhuli…</p>;
-  } else if (isAuthenticated && user === null) {
+  if (isAuthenticated && user === null) {
     content = <main className="mx-auto max-w-xl space-y-3 px-4 py-14">
       <p>This account is unavailable. Sign out to browse public Addas.</p>
       <button className={button} onClick={() => void signOut()}>Sign out</button>

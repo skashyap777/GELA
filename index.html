@@ -7,6 +7,82 @@
     <link rel="manifest" href="%BASE_URL%manifest.json" />
     <link rel="apple-touch-icon" href="%BASE_URL%godhuli-icon-192.png" />
     <meta name="theme-color" content="#f7f3eb" />
+    <style>
+      body { margin: 0; }
+
+      /* Keep the launch screen available while the app bundle and session load. */
+      .godhuli-splash {
+        box-sizing: border-box;
+        display: grid;
+        min-height: 100vh;
+        min-height: 100dvh;
+        place-items: center;
+        padding: 1.5rem;
+        background: radial-gradient(ellipse 17rem 14rem at 50% 43%, #f5dfcb, transparent 100%), #f7f3eb;
+        color: #214e3b;
+        text-align: center;
+      }
+
+      #root:not(:empty) + .godhuli-splash { display: none; }
+      .godhuli-splash__content { margin-block-end: 2.5rem; }
+
+      .godhuli-splash__mark {
+        display: block;
+        width: clamp(5.75rem, 24vw, 7rem);
+        height: auto;
+        margin: 0 auto .1rem;
+        mix-blend-mode: darken;
+      }
+
+      .godhuli-splash__name {
+        margin: 0;
+        font: 800 clamp(2.75rem, 11vw, 4rem)/1.08 Fraunces, Georgia, serif;
+        letter-spacing: -.045em;
+      }
+
+      .godhuli-splash__tagline {
+        margin: .65rem 0 0;
+        color: #595349;
+        font: 500 clamp(.95rem, 4vw, 1.05rem)/1.5 "DM Sans", system-ui, sans-serif;
+      }
+
+      .godhuli-splash__activity {
+        display: block;
+        width: 3.5rem;
+        height: 2px;
+        margin: 1.65rem auto 0;
+        overflow: hidden;
+        border-radius: 100vw;
+        background: #a94e2d22;
+      }
+
+      .godhuli-splash__activity::before {
+        display: block;
+        width: 50%;
+        height: 100%;
+        border-radius: inherit;
+        background: #a94e2d;
+        content: "";
+        animation: godhuli-splash-sweep 1.65s ease-in-out infinite alternate;
+      }
+
+      @keyframes godhuli-splash-sweep {
+        from { transform: translateX(0); }
+        to { transform: translateX(100%); }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .godhuli-splash__activity::before { animation: none; margin-inline: auto; }
+      }
+
+      .godhuli-splash__status {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+    </style>
     <link rel="stylesheet" href="/src/index.css" />
 
     <title>Godhuli | Evening hangouts in Guwahati</title>
@@ -14,6 +90,16 @@
   </head>
   <body>
     <div id="root"></div>
+    <div class="godhuli-splash">
+      <div class="godhuli-splash__content">
+        <img class="godhuli-splash__mark" src="%BASE_URL%godhuli-icon-192.png" width="192" height="192" alt="" fetchpriority="high" />
+        <p class="godhuli-splash__name">Godhuli</p>
+        <p class="godhuli-splash__tagline">See you at the Adda.</p>
+        <span class="godhuli-splash__activity" aria-hidden="true"></span>
+        <span class="godhuli-splash__status" role="status">Loading Godhuli…</span>
+        <noscript><p class="godhuli-splash__tagline">Enable JavaScript to open Godhuli.</p></noscript>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
