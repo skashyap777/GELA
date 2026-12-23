@@ -14,7 +14,7 @@ function pageFromUrl() {
   return new URLSearchParams(window.location.search).get("adda");
 }
 
-function pushLandingFromUrl() {
+function pushLandingFromUrl(): "tonight" | "notifications" | null {
   const params = new URLSearchParams(window.location.search);
   if (params.get("tonight") === "1") return "tonight";
   if (params.get("notifications") === "1") return "notifications";
