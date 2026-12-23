@@ -132,6 +132,7 @@ const applicationTables = {
       v.literal("plan_reminder"),
       v.literal("seat_available"),
       v.literal("tonight_match"),
+      v.literal("new_comment"),
     ),
     title: v.string(),
     message: v.string(),
@@ -146,6 +147,17 @@ const applicationTables = {
     .index("by_user_tonight_match", ["userId", "tonightMatchKey"])
     .index("by_post", ["relatedPostId"])
     .index("by_timestamp", ["timestamp"]),
+
+  pushSubscriptions: defineTable({
+    userId: v.id("users"),
+    sessionId: v.id("authSessions"),
+    endpoint: v.string(),
+    p256dh: v.string(),
+    auth: v.string(),
+    updatedAt: v.number(),
+  })
+    .index("by_endpoint", ["endpoint"])
+    .index("by_user", ["userId"]),
 
   blocks: defineTable({
     blockerId: v.id("users"),

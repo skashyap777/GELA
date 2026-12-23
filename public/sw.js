@@ -1,50 +1,24 @@
-// public/sw.js
-const CACHE_NAME = 'godhuli-v1';
-const urlsToCache = [
-  '/',
-  '/index.html',
-  '/static/css/main.css',
-  '/static/js/main.js',
-  '/manifest.json',
-  '/android-chrome-192x192.png',
-  '/android-chrome-512x512.png'
-];
+self.addEventListener("install", (event) => event.waitUntil(self.skipWaiting()));
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => {
-        console.log('Opened cache');
-        return cache.addAll(urlsToCache);
-      })
-  );
+self.addEventListener("push", (event) => {
+  let payload;
+  try { payload = event.data?.json(); } catch { payload = null; }
+  event.waitUntil(self.registration.showNotification("Godhuli", {
+    body: typeof payload?.body === "string" ? payload.body : "You have a new update.",
+    tag: typeof payload?.tag === "string" ? payload.tag : "godhuli-update",
+    icon: new URL("godhuli-icon-192.png", self.registration.scope).href,
+    data: { destination: payload?.destination },
+  }));
 });
 
-self.addEventListener('fetch', (event) => {
-  event.respondWith(
-    caches.match(event.request)
-      .then((response) => {
-        // Return cached version if available, otherwise fetch from network
-        if (response) {
-          return response;
-        }
-        return fetch(event.request);
-      }
-    )
-  );
-});
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
-            console.log('Deleting old cache:', cacheName);
-            return caches.delete(cacheName);
-          }
-        })
-      );
-    })
-  );
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const destination = event.notification.data?.destination;
+  const path = typeof destination === "string" && destination.startsWith("?") ? destination : "?notifications=1";
+  const target = new URL(path, self.registration.scope).href;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+    const existing = clients.find((client) => client.url === target);
+    return existing ? existing.focus() : self.clients.openWindow(target);
+  }));
 });

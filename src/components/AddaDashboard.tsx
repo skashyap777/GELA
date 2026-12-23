@@ -86,10 +86,11 @@ function MemberSettings({ user }: { user: Member }) {
   );
 }
 
-export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
-  user: Member | null; selected: string | null; onOpen: (id: string | null) => void; onSignIn: () => void; onSignOut: () => void;
+export function AddaDashboard({ user, selected, pushLanding, openComments, onOpen, onSignIn, onSignOut }: {
+  user: Member | null; selected: string | null; pushLanding?: "tonight" | "notifications" | null; openComments?: boolean;
+  onOpen: (id: string | null, tab?: "comments") => void; onSignIn: () => void; onSignOut: () => void;
 }) {
-  const [section, setSection] = useState<Section>("discover");
+  const [section, setSection] = useState<Section>(pushLanding === "tonight" ? "availability" : "discover");
   const [filtersAtOpen] = useState(readDiscovery);
   const [time, setTime] = useState<FeedTime>(filtersAtOpen.time ?? "all");
   const [discoverView, setDiscoverView] = useState<AddaView>(filtersAtOpen.view ?? "upcoming");
@@ -102,6 +103,9 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
   const [menuOpen, setMenuOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [coordinates, setCoordinates] = useState<GeolocationCoordinates>();
+  useEffect(() => {
+    if (pushLanding === "tonight") { setDraft(null); setMenuOpen(false); setSection("availability"); }
+  }, [pushLanding]);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(timer);
@@ -210,8 +214,8 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
             {current("discover") && <button className="godhuli-tonight" aria-label="I’m free tonight" onClick={() => membersOnly("availability")}>
               <Moon size={15} aria-hidden="true" /><span>Tonight</span>
             </button>}
-            {user && <NotificationBell onTonight={() => goTo("availability")}
-              onOpen={(id) => { setMenuOpen(false); setDraft(null); onOpen(id); }} />}
+            {user && <NotificationBell fromPush={pushLanding === "notifications"} onTonight={() => goTo("availability")}
+              onOpen={(id, tab) => { setMenuOpen(false); setDraft(null); onOpen(id, tab); }} />}
             <button type="button" aria-label="Open options" aria-haspopup="dialog"
               className="godhuli-icon-button" onClick={() => setMenuOpen(true)}><Menu size={20} aria-hidden="true" /></button>
           </div>
@@ -230,7 +234,7 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
       {draft && user ? <PostComposer key={draft.mode === "new" ? "new" : draft.mode + draft.adda._id} draft={draft} userId={user.userId}
         onSaved={(id) => { setDraft(null); onOpen(id); }} />
         : selected ? detail === undefined ? <p role="status">Loading Adda…</p> : detail
-          ? <PostCard key={detail._id} post={detail} user={user}
+          ? <PostCard key={detail._id + (openComments ? ":comments" : "")} post={detail} user={user} openComments={openComments}
             distance={coordinates && localityDistance(coordinates, detail.location)} onSignIn={onSignIn} onOpen={onOpen}
             onEdit={(adda) => setDraft({ mode: "edit", adda })} onRepeat={(adda) => setDraft({ mode: "repeat", adda })} />
           : <p>This Adda is unavailable.</p>

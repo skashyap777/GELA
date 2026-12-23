@@ -324,6 +324,10 @@ body {
 .godhuli-notification-row { display: block; width: 100%; min-height: 44px; border-bottom: 1px solid var(--edge); padding: .5rem .15rem; text-align: start; overflow-wrap: anywhere; font-size: .875rem; }
 .godhuli-notification-row:last-child { border-bottom: 0; }
 .godhuli-notification-row:hover { background: var(--soft); }
+.godhuli-device-alerts { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .55rem; border-bottom: 1px solid var(--edge); padding-block: .4rem .65rem; margin-bottom: .55rem; }
+.godhuli-device-alerts > svg { color: var(--accent); }
+.godhuli-device-alerts p { font-size: .85rem; font-weight: 750; }
+.godhuli-device-alerts small { display: block; font-size: .78rem; color: var(--muted); }
 .godhuli-tab-count { margin-inline-start: .25rem; color: var(--muted); font-size: .72em; }
 .godhuli-adda-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: .875rem; }
 .godhuli-adda-fact { display: grid; grid-column: 1 / -1; grid-template-columns: 5.5rem minmax(0, 1fr); gap: .4rem; padding: .58rem 0; border-bottom: 1px solid var(--edge); }

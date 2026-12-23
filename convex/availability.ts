@@ -5,6 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { needsProfileSetup, requireViewer, viewer } from "./identity";
 import { activities, availabilityWindow, localDay, localities } from "../shared/adda";
+import { scheduleDeviceAlert } from "./pushSubscriptions";
 
 const matchSize = 3;
 
@@ -20,11 +21,12 @@ async function notifyTonightMatch(ctx: MutationCtx, userId: Id<"users">, key: st
   const alreadySent = await ctx.db.query("notifications").withIndex("by_user_tonight_match", (q) =>
     q.eq("userId", userId).eq("tonightMatchKey", key)).first();
   if (alreadySent) return;
-  await ctx.db.insert("notifications", {
+  const id = await ctx.db.insert("notifications", {
     userId, type: "tonight_match", title: "People are up for your Tonight pick",
     message: "Open Tonight to see the latest interest.",
     tonightMatchKey: key, read: false, timestamp: now,
   });
+  await scheduleDeviceAlert(ctx, userId, id);
 }
 
 export const set = mutation({ args: { locality: v.string(), activity: v.string(), slot: v.string(), matchAlert: v.optional(v.boolean()) },

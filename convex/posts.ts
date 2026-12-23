@@ -7,7 +7,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { day, hour } from "../shared/adda";
 import { canRepeatAdda, endOf, guestsOf, matchesAddaView, planFields, planStatus, presentPlan, signupsOpen, validateEndTime, validatePlan, visibleHost } from "./addaDetails";
 import { blockedBetween, displayNameFor, isAdmin, isModerator, needsProfileSetup, publicProfile, requireAdmin, requireModerator, requireViewer, viewer } from "./identity";
-import { planChanged, planEnded, planExtended, scheduleReminder } from "./notifications";
+import { notify, planChanged, planEnded, planExtended, scheduleReminder } from "./notifications";
 
 async function hostedPlan(ctx: MutationCtx, id: Id<"posts">) {
   const host = await requireViewer(ctx);
@@ -327,6 +327,13 @@ export const addComment = mutation({ args: { postId: v.id("posts"), content: v.s
   if (recent.length >= 5) throw new ConvexError("Wait a minute before posting another comment.");
   await ctx.db.insert("comments", { postId, authorId: user._id, content: body, timestamp: Date.now() });
   await ctx.db.patch(postId, { commentCount: (post.commentCount ?? 0) + 1 });
+  for (const recipient of guestsOf(post)) {
+    if (recipient === user._id || await blockedBetween(ctx, user._id, recipient)) continue;
+    const member = await ctx.db.get(recipient);
+    if (member && member.passwordAccount && !member.suspended && !member.deleting && !needsProfileSetup(member)) {
+      await notify(ctx, recipient, "new_comment", "New comment on an Adda", "Open the Adda to read it.", postId, user._id);
+    }
+  }
 }});
 
 export const getComments = query({ args: { postId: v.id("posts") }, handler: async (ctx, { postId }) => {

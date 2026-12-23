@@ -14,8 +14,21 @@ function pageFromUrl() {
   return new URLSearchParams(window.location.search).get("adda");
 }
 
+function pushLandingFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("tonight") === "1") return "tonight";
+  if (params.get("notifications") === "1") return "notifications";
+  return null;
+}
+
+function commentsFromUrl() {
+  return new URLSearchParams(window.location.search).get("tab") === "comments";
+}
+
 export default function App() {
   const [selected, setSelected] = useState(pageFromUrl);
+  const [pushLanding, setPushLanding] = useState(pushLandingFromUrl);
+  const [openComments, setOpenComments] = useState(commentsFromUrl);
   const [screen, setScreen] = useState<"auth" | "dashboard">("dashboard");
   const { isAuthenticated, isLoading } = useConvexAuth();
   const { signOut } = useAuthActions();
@@ -26,16 +39,21 @@ export default function App() {
     localStorage.removeItem(sessionStorageKey);
     const onBack = () => {
       setSelected(pageFromUrl());
+      setPushLanding(pushLandingFromUrl());
+      setOpenComments(commentsFromUrl());
       setScreen("dashboard");
     };
     window.addEventListener("popstate", onBack);
     return () => window.removeEventListener("popstate", onBack);
   }, []);
 
-  function openAdda(id: string | null) {
+  function openAdda(id: string | null, tab?: "comments") {
     const url = id ? addaUrl(id) : new URL(import.meta.env.BASE_URL, window.location.origin);
-    if (pageFromUrl() !== id) window.history.pushState(null, "", url);
+    if (id && tab) url.searchParams.set("tab", tab);
+    if (url.search !== window.location.search) window.history.pushState(null, "", url);
     setSelected(id);
+    setPushLanding(null);
+    setOpenComments(tab === "comments");
     setScreen("dashboard");
   }
 
@@ -52,10 +70,10 @@ export default function App() {
       <ProfileModal key={user.userId} user={user} setup
         onClose={() => { setScreen("dashboard"); void signOut(); }} onSaved={() => setScreen("dashboard")} />
     </main>;
-  } else if (screen === "auth" && !user) {
-    content = <AuthFlow onBack={() => setScreen("dashboard")} />;
+  } else if (!user && (screen === "auth" || pushLanding)) {
+    content = <AuthFlow onBack={() => pushLanding ? openAdda(null) : setScreen("dashboard")} />;
   } else {
-    content = <AddaDashboard user={user ?? null} selected={selected} onOpen={openAdda}
+    content = <AddaDashboard user={user ?? null} selected={selected} pushLanding={pushLanding} openComments={openComments} onOpen={openAdda}
       onSignIn={() => setScreen("auth")} onSignOut={() => { setScreen("dashboard"); void signOut(); }} />;
   }
 

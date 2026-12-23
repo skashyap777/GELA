@@ -7,10 +7,12 @@ import type { MutationCtx } from "./_generated/server";
 import { blockedBetween, displayNameFor, needsProfileSetup, requireViewer } from "./identity";
 import { guestsOf, planStatus, visibleHost } from "./addaDetails";
 import { hour } from "../shared/adda";
+import { scheduleDeviceAlert } from "./pushSubscriptions";
 
 export async function notify(ctx: MutationCtx, userId: Id<"users">, type: Doc<"notifications">["type"],
   title: string, message: string, postId?: Id<"posts">, relatedUserId?: Id<"users">) {
-  await ctx.db.insert("notifications", { userId, type, title, message, relatedPostId: postId, relatedUserId, read: false, timestamp: Date.now() });
+  const id = await ctx.db.insert("notifications", { userId, type, title, message, relatedPostId: postId, relatedUserId, read: false, timestamp: Date.now() });
+  await scheduleDeviceAlert(ctx, userId, id);
 }
 
 export const list = query({ args: {}, handler: async (ctx) => {

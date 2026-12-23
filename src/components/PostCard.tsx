@@ -14,13 +14,13 @@ import { GodhuliDialog } from "./GodhuliDialog";
 import { GameScorebook } from "./GameScorebook";
 import { day, localInput } from "../../shared/adda";
 
-export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, distance }: {
-  post: Adda; user: Member | null; distance?: number;
+export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, distance, openComments }: {
+  post: Adda; user: Member | null; distance?: number; openComments?: boolean;
   onSignIn: () => void; onOpen: (id: string) => void; onEdit: (post: Adda) => void; onRepeat: (post: Adda) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [detailTab, setDetailTab] = useState<"overview" | "people" | "games" | "comments">(
-    post.isHost && post.status === "completed" ? "games" : "overview",
+    openComments ? "comments" : post.isHost && post.status === "completed" ? "games" : "overview",
   );
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [comment, setComment] = useState("");

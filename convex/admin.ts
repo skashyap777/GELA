@@ -299,7 +299,7 @@ export const purgeMember = internalMutation({
       await ctx.scheduler.runAfter(0, internal.admin.purgeMember, { id });
       return;
     }
-    const [comments, requests, shares, reports, accounts, notices, signals, feedback, blocked, blocking, rankings, saved, follows] = await Promise.all([
+    const [comments, requests, shares, reports, accounts, notices, signals, feedback, blocked, blocking, rankings, saved, follows, devices] = await Promise.all([
       ctx.db.query("comments").withIndex("by_author", (q) => q.eq("authorId", id)).take(batchSize),
       ctx.db.query("joinRequests").withIndex("by_user", (q) => q.eq("userId", id)).take(batchSize),
       ctx.db.query("shares").withIndex("by_user", (q) => q.eq("userId", id)).take(batchSize),
@@ -313,6 +313,7 @@ export const purgeMember = internalMutation({
       ctx.db.query("monthlyLeaderboard").withIndex("by_user", (q) => q.eq("userId", id)).take(batchSize),
       ctx.db.query("savedAddas").withIndex("by_user_post", (q) => q.eq("userId", id)).take(batchSize),
       ctx.db.query("addaFollows").withIndex("by_user_series", (q) => q.eq("userId", id)).take(batchSize),
+      ctx.db.query("pushSubscriptions").withIndex("by_user", (q) => q.eq("userId", id)).take(batchSize),
     ]);
     for (const comment of comments) {
       const post = await ctx.db.get(comment.postId);
@@ -323,7 +324,7 @@ export const purgeMember = internalMutation({
       if (post) await ctx.db.patch(post._id, { participants: post.participants?.filter((guest) => guest !== id),
         joinRequestsCount: Math.max(0, (post.joinRequestsCount ?? 0) - Number(request.status === "pending")) });
     }
-    const groups = [comments, requests, shares, reports, accounts, notices, signals, feedback, blocked, blocking, rankings, saved, follows];
+    const groups = [comments, requests, shares, reports, accounts, notices, signals, feedback, blocked, blocking, rankings, saved, follows, devices];
     const remainingAccounts = new Set<string>();
     for (const account of accounts) {
       const codes = await ctx.db.query("authVerificationCodes").withIndex("accountId", (q) => q.eq("accountId", account._id)).take(batchSize);
