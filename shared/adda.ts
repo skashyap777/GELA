@@ -22,6 +22,13 @@ export function localDay(timestamp: number) {
   return Math.floor((timestamp + istOffset) / day) * day - istOffset;
 }
 
+export function availabilityWindow(dayStart: number, label: string) {
+  const slot = availabilitySlots.find((item) => item.label === label);
+  if (!slot) return null;
+  const start = dayStart + slot.hour * hour;
+  return { start, end: start + 2 * hour };
+}
+
 export function localInput(timestamp: number) {
   return new Date(timestamp + istOffset).toISOString().slice(0, 16);
 }

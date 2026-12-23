@@ -190,6 +190,41 @@ body {
 .godhuli-shell-discover { max-width: none; padding-inline: 0; padding-top: 0; }
 .godhuli-tonight { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 44px; min-height: 44px; padding-inline: .35rem; border-radius: .55rem; color: var(--accent); font-size: .8rem; font-weight: 750; }
 .godhuli-tonight:hover { color: var(--ink); }
+.godhuli-tonight-page { display: grid; gap: 1rem; width: min(100%, 36rem); margin-inline: auto; }
+.godhuli-tonight-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.godhuli-tonight-heading p { margin-top: .25rem; font-size: .85rem; }
+.godhuli-tonight-heading > svg { flex: none; color: var(--accent); }
+.godhuli-tonight-editor { display: grid; gap: .8rem; min-width: 0; }
+.godhuli-tonight-editor fieldset { min-width: 0; }
+.godhuli-tonight-editor legend, .godhuli-tonight-label { margin-bottom: .3rem; font-size: .875rem; font-weight: 750; }
+.godhuli-tonight-label { display: inline-flex; align-items: center; gap: .35rem; }
+.godhuli-tonight-label svg, .godhuli-tonight-alert > svg { flex: none; color: var(--accent); }
+.godhuli-tonight-label small { color: var(--muted); }
+.godhuli-tonight-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.godhuli-tonight-choices button { min-width: 0; border: 1px solid var(--edge); border-radius: .65rem; background: var(--surface); overflow: hidden; }
+.godhuli-tonight-choices button img { width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; }
+.godhuli-tonight-choices button span { display: flex; align-items: center; justify-content: space-between; gap: .2rem; min-height: 2rem; padding: .25rem .4rem; font-size: .78rem; font-weight: 750; }
+.godhuli-tonight-choices button span svg { flex: none; }
+.godhuli-tonight-choices button[aria-pressed="true"] { border-color: var(--accent); background: #e5ecdf; color: var(--accent); }
+.godhuli-tonight-choices button:focus-visible, .godhuli-tonight-windows button:focus-visible { outline-offset: -2px; }
+.godhuli-tonight-windows { display: flex; gap: .3rem; border-bottom: 1px solid var(--edge); }
+.godhuli-tonight-windows button { flex: 1; min-height: 44px; border-bottom: 2px solid transparent; color: var(--muted); font-size: .85rem; font-weight: 650; }
+.godhuli-tonight-windows button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 800; }
+.godhuli-tonight-alert { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .55rem; min-height: 48px; padding: .4rem 0; }
+.godhuli-tonight-alert strong { display: block; font-size: .875rem; }
+.godhuli-tonight-alert small { display: block; color: var(--muted); font-weight: 500; }
+.godhuli-tonight-pick { display: grid; gap: .3rem; padding: .85rem; border: 1px solid var(--edge); border-radius: .75rem; background: var(--surface); }
+.godhuli-tonight-caption { display: flex; align-items: center; gap: .3rem; color: var(--accent); font-size: .78rem; font-weight: 750; }
+.godhuli-tonight-pick h2, .godhuli-tonight-matches h2 { font-size: 1.2rem; font-weight: 800; line-height: 1.18; }
+.godhuli-tonight-matches { display: grid; gap: .35rem; }
+.godhuli-tonight-match { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .6rem; align-items: center; padding: .55rem 0; border-bottom: 1px solid var(--edge); }
+.godhuli-tonight-match > svg { color: var(--accent); }
+.godhuli-tonight-match h3 { font-weight: 750; }
+.godhuli-tonight-match p { color: var(--muted); font-size: .8rem; }
+@media (max-width: 370px) {
+  .godhuli-tonight-match { grid-template-columns: auto minmax(0, 1fr); }
+  .godhuli-tonight-match .godhuli-primary { grid-column: 2; justify-self: start; }
+}
 .godhuli-page-title { font-size: clamp(1.6rem, 5vw, 2.2rem); font-weight: 800; line-height: 1.15; }
 .godhuli-discover { display: grid; grid-template-columns: minmax(0, 1fr); }
 .godhuli-discover > :not(.godhuli-discover-controls), .godhuli-discover-controls-inner { width: min(calc(100% - var(--page-gutter) * 2), 46rem); margin-inline: auto; }

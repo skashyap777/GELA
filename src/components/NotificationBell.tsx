@@ -4,7 +4,7 @@ import { Bell } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import { GodhuliDialog } from "./GodhuliDialog";
 
-export function NotificationBell({ onOpen }: { onOpen: (id: string) => void }) {
+export function NotificationBell({ onOpen, onTonight }: { onOpen: (id: string) => void; onTonight: () => void }) {
   const [open, setOpen] = useState(false);
   const items = useQuery(api.notifications.list) ?? [];
   const mark = useMutation(api.notifications.markAsRead);
@@ -20,7 +20,8 @@ export function NotificationBell({ onOpen }: { onOpen: (id: string) => void }) {
         {items.map((item) => (
           <button type="button" key={item._id} className="godhuli-notification-row" onClick={() => {
             void mark({ id: item._id });
-            if (item.relatedPostId) { onOpen(item.relatedPostId); setOpen(false); }
+            if (item.type === "tonight_match") { onTonight(); setOpen(false); }
+            else if (item.relatedPostId) { onOpen(item.relatedPostId); setOpen(false); }
           }}>
             <span className={item.read ? "text-slate-300" : "font-semibold text-cyan-200"}>{item.title}</span>
             <span className="block text-slate-300">{item.message}</span>

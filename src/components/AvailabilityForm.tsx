@@ -1,64 +1,154 @@
 import { useState } from "react";
+import { Bell, Check, Clock3, MapPin, Moon, Users } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
 import { api } from "../../convex/_generated/api";
-import { activities, availabilitySlots, hour, localDay, localities } from "../../shared/adda";
-import { button, field, message, panel, primary } from "../lib/adda";
+import { availabilitySlots, availabilityWindow, localDay, localities } from "../../shared/adda";
+import { field, message, primary, quiet } from "../lib/adda";
+import { addaPhoto, journalPhotoUrl } from "../lib/addaPhotos";
 
-export function AvailabilityForm({ now, onHost }: { now: number; onHost: (locality: string, activity: string, start: number, content: string) => void }) {
-  const [locality, setLocality] = useState("");
-  const [activity, setActivity] = useState("Chai");
-  const openSlots = availabilitySlots.filter((item) => localDay(now) + (item.hour + 2) * hour > now);
-  const [selectedSlot, setSlot] = useState<string>("");
-  const slot = openSlots.some((item) => item.label === selectedSlot) ? selectedSlot : openSlots[0]?.label ?? "";
-  const [busy, setBusy] = useState(false);
-  const signal = useQuery(api.availability.tonight, { now, locality: locality || undefined, activity: locality ? activity : undefined });
-  const save = useMutation(api.availability.set);
+const choices = [
+  { activity: "Chai", label: "Saah", example: "chai" },
+  { activity: "Food", label: "Food", example: "momos" },
+  { activity: "Walk", label: "Walk", example: "" },
+  { activity: "Badminton", label: "Badminton", example: "badminton" },
+  { activity: "Board games", label: "Games", example: "carrom" },
+  { activity: "Other", label: "Something else", example: "" },
+] as const;
+
+type TonightPick = { locality: string; activity: string; slot: string; matchAlert?: boolean };
+type HostPlan = { locality: string; activity: string; start: number; end: number; content: string };
+const minute = 60_000;
+
+function nameOf(activity: string) {
+  return choices.find((choice) => choice.activity === activity)?.label ?? activity;
+}
+
+function suggestedTime(slot: string, now: number) {
+  const window = availabilityWindow(localDay(now), slot);
+  if (!window) return null;
+  const start = Math.max(window.start, Math.ceil((now + 15 * minute) / minute) * minute);
+  return window.end - start >= 15 * minute ? { start, end: window.end } : null;
+}
+
+export function AvailabilityForm({ now, onHost }: { now: number; onHost: (plan: HostPlan) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const signal = useQuery(api.availability.tonight, { now });
   const clear = useMutation(api.availability.clear);
+  const openSlots = availabilitySlots.filter(({ label }) => (availabilityWindow(localDay(now), label)?.end ?? 0) > now);
+  const mine = signal?.mine;
+  const mineOpen = mine && openSlots.some(({ label }) => label === mine.slot);
+  const matches = (signal?.interest ?? []).filter(({ slot }) => openSlots.some(({ label }) => label === slot));
+  const mineMatched = mine && matches.some(({ slot }) => slot === mine.slot);
 
-  async function change(remove: boolean) {
-    setBusy(true);
+  async function clearPick() {
+    setClearing(true);
     try {
-      if (remove) await clear({});
-      else await save({ locality, activity, slot });
-      toast.success(remove ? "Availability removed." : "Availability saved for tonight.");
+      await clear({});
+      setEditing(false);
+      toast.success("Tonight pick cleared.");
     } catch (error) { toast.error(message(error)); }
-    finally { setBusy(false); }
+    finally { setClearing(false); }
   }
 
-  return (
-    <section className={`${panel} godhuli-section-stack`} aria-labelledby="availability-title">
-      <h1 id="availability-title" className="godhuli-page-title">Tonight</h1>
-      <p className="text-sm text-slate-300">Pick an activity, area, and time. Others see a group count when enough people are interested.</p>
-      {signal?.mine && <p className="text-sm text-cyan-200">Your signal: {signal.mine.activity} in {signal.mine.locality}, {signal.mine.slot} IST.</p>}
-      <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void change(false); }}>
-        <div className="grid gap-2 sm:grid-cols-3">
-          <label>Locality<select className={field} required value={locality} onChange={(event) => setLocality(event.target.value)}>
-            <option value="">Choose locality</option>{localities.map((value) => <option key={value}>{value}</option>)}
-          </select></label>
-          <label>Activity<select className={field} value={activity} onChange={(event) => setActivity(event.target.value)}>
-            {activities.map((value) => <option key={value}>{value}</option>)}
-          </select></label>
-          <label>Time window (IST)<select className={field} value={slot} onChange={(event) => setSlot(event.target.value)}>
-            {openSlots.map(({ label }) => <option key={label}>{label}</option>)}
-          </select></label>
-        </div>
+  function hostMatch(pick: TonightPick) {
+    const time = suggestedTime(pick.slot, Date.now());
+    if (!time) { toast.error("There’s too little time left in this window."); return; }
+    onHost({
+      locality: pick.locality, activity: pick.activity, ...time,
+      content: "Anyone up for " + pick.activity.toLowerCase() + " in " + pick.locality + "? Come join us for an evening Adda.",
+    });
+  }
+
+  return <section className="godhuli-tonight-page godhuli-enter" aria-labelledby="availability-title">
+    <header className="godhuli-tonight-heading">
+      <div><h1 id="availability-title" className="godhuli-page-title">Tonight</h1>
+        <p className="godhuli-muted">What are you up for this evening?</p></div>
+      <Moon size={24} aria-hidden="true" />
+    </header>
+    {signal === undefined ? <p role="status" className="godhuli-muted text-sm">Loading Tonight…</p>
+      : mine && !editing ? <section className="godhuli-tonight-pick godhuli-enter" aria-labelledby="tonight-pick">
+        <p className="godhuli-tonight-caption"><Check size={15} aria-hidden="true" />Your pick</p>
+        <h2 id="tonight-pick">{nameOf(mine.activity)} in {mine.locality}</h2>
+        <p className="godhuli-muted text-sm">{mine.slot} IST {mine.matchAlert && "· Bell alert on"}</p>
+        <p className="godhuli-muted text-sm">{!mineOpen ? "Your time window has ended."
+          : mineMatched ? "Others picked the same time." : "A match appears here when three people pick the same thing."}</p>
         <div className="godhuli-actions">
-          <button className={primary} disabled={busy || !slot}>Save availability</button>
-          {signal?.mine && <button className={button} type="button" disabled={busy} onClick={() => void change(true)}>Clear</button>}
+          {openSlots.length > 0 && <button className={quiet} type="button" disabled={clearing} onClick={() => setEditing(true)}>Edit pick</button>}
+          <button className={quiet} type="button" disabled={clearing} onClick={() => void clearPick()}>Clear pick</button>
         </div>
-      </form>
-      {!slot && <p className="godhuli-muted text-sm">Tonight’s windows have ended.</p>}
-      {signal?.interest.map((item) => {
-        const startHour = item.slot === "5–7 pm" ? 17 : item.slot === "7–9 pm" ? 19 : 21;
-        const start = Math.max(localDay(now) + startHour * hour, now + 15 * 60_000);
-        const stillOpen = start < localDay(now) + (startHour + 2) * hour;
-        return <div key={item.slot} className="flex flex-wrap items-center gap-2 text-sm">
-          <span>{item.count} people are up for {item.activity.toLowerCase()} in {item.locality}, {item.slot} IST.</span>
-          {stillOpen && <button className={button} onClick={() => onHost(item.locality, item.activity, start,
-            `Anyone up for ${item.activity.toLowerCase()} in ${item.locality}? Come join us for an evening Adda.`)}>Host this Adda</button>}
-        </div>;
-      })}
-    </section>
-  );
+      </section>
+      : openSlots.length ? <TonightEditor key={mine ? "edit" : localDay(now)} pick={mine} slots={openSlots}
+        onSaved={() => setEditing(false)} onCancel={mine ? () => setEditing(false) : undefined} />
+        : <p className="godhuli-muted text-sm">Tonight’s windows have ended. Come back tomorrow for a new pick.</p>}
+    {matches.length > 0 && !editing && <section className="godhuli-tonight-matches" aria-labelledby="tonight-matches">
+      <h2 id="tonight-matches">People are up for it</h2>
+      {matches.map((item) => <article key={item.slot} className="godhuli-tonight-match">
+        <Users size={20} aria-hidden="true" />
+        <div><h3>{item.count} people picked {nameOf(item.activity)}</h3>
+          <p>{item.locality} · {item.slot} IST</p></div>
+        {suggestedTime(item.slot, now) && <button type="button" className={primary} onClick={() => hostMatch(item)}>Host this Adda</button>}
+      </article>)}
+    </section>}
+  </section>;
+}
+
+function TonightEditor({ pick, slots, onSaved, onCancel }: {
+  pick: TonightPick | null | undefined; slots: ReadonlyArray<(typeof availabilitySlots)[number]>;
+  onSaved: () => void; onCancel?: () => void;
+}) {
+  const [activity, setActivity] = useState(pick?.activity ?? "Chai");
+  const [locality, setLocality] = useState(pick?.locality ?? "");
+  const [selectedSlot, setSlot] = useState(pick?.slot ?? "");
+  const [matchAlert, setMatchAlert] = useState(pick?.matchAlert ?? false);
+  const [busy, setBusy] = useState(false);
+  const save = useMutation(api.availability.set);
+  const slot = slots.some(({ label }) => label === selectedSlot) ? selectedSlot : slots[0]?.label ?? "";
+
+  return <form className="godhuli-tonight-editor" onSubmit={async (event) => {
+    event.preventDefault();
+    if (!slot || busy) return;
+    setBusy(true);
+    try {
+      await save({ locality, activity, slot, matchAlert });
+      onSaved();
+      toast.success("Tonight pick saved.");
+    } catch (error) { toast.error(message(error)); }
+    finally { setBusy(false); }
+  }}>
+    <fieldset>
+      <legend>Pick an activity</legend>
+      <div className="godhuli-tonight-choices">
+        {choices.map((choice) => <button type="button" key={choice.activity} aria-pressed={activity === choice.activity}
+          disabled={busy} onClick={() => setActivity(choice.activity)}>
+          <img src={journalPhotoUrl(addaPhoto({ activity: choice.activity, content: choice.example, location: "" }))}
+            alt="" width={140} height={75} decoding="async" />
+          <span>{choice.label}{activity === choice.activity && <Check size={15} aria-hidden="true" />}</span>
+        </button>)}
+      </div>
+    </fieldset>
+    <label>
+      <span className="godhuli-tonight-label"><MapPin size={16} aria-hidden="true" />Area</span>
+      <select className={field} required value={locality} onChange={(event) => setLocality(event.target.value)}>
+        <option value="">Choose an area</option>{localities.map((value) => <option key={value}>{value}</option>)}
+      </select>
+    </label>
+    <fieldset>
+      <legend className="godhuli-tonight-label"><Clock3 size={16} aria-hidden="true" />Time window <small>IST</small></legend>
+      <div className="godhuli-tonight-windows">
+        {slots.map(({ label }) => <button type="button" key={label} disabled={busy} aria-pressed={slot === label}
+          onClick={() => setSlot(label)}>{label}</button>)}
+      </div>
+    </fieldset>
+    <label className="godhuli-tonight-alert">
+      <Bell size={17} aria-hidden="true" />
+      <span><strong>Tell me when people match</strong><small>One bell alert for this pick tonight.</small></span>
+      <input type="checkbox" checked={matchAlert} onChange={(event) => setMatchAlert(event.target.checked)} />
+    </label>
+    <div className="godhuli-actions">
+      <button className={primary} disabled={busy || !slot}>{busy ? "Saving…" : pick ? "Save changes" : "Save my pick"}</button>
+      {onCancel && <button className={quiet} type="button" disabled={busy} onClick={onCancel}>Cancel</button>}
+    </div>
+  </form>;
 }

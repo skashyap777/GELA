@@ -12,7 +12,7 @@ import { GodhuliDialog } from "./GodhuliDialog";
 export type Draft =
   | { mode: "edit"; adda: Adda }
   | { mode: "repeat"; adda: Adda }
-  | { mode: "new"; locality?: string; activity?: string; start?: number; content?: string };
+  | { mode: "new"; locality?: string; activity?: string; start?: number; end?: number; content?: string };
 
 const templates = [
   { label: "Saah", activity: "Chai", prompt: "Dudh saah and a catch-up. Come solo or bring a friend." },
@@ -36,7 +36,8 @@ function parseLocalTime(value: string) {
 
 export function PostComposer({ draft, userId, onSaved }: { draft: Draft; userId: string; onSaved: (id: string) => void }) {
   const source = draft.mode === "new" ? null : draft.adda;
-  const key = `godhuli-draft:${userId}:${draft.mode}:${source?._id ?? (draft.mode === "new" ? draft.start ?? "" : "")}`;
+  const key = `godhuli-draft:${userId}:${draft.mode}:${source?._id ?? (draft.mode === "new" ? draft.start ?? "" : "")}`
+    + (draft.mode === "new" && draft.end !== undefined ? `:${draft.end}:${draft.locality}:${draft.activity}` : "");
   const [stored] = useState<StoredDraft>(() => {
     try { return JSON.parse(sessionStorage.getItem(key) ?? "{}") ?? {}; }
     catch { return {}; }
@@ -58,6 +59,7 @@ export function PostComposer({ draft, userId, onSaved }: { draft: Draft; userId:
   });
   const [until, setUntil] = useState(() => {
     if (stored.until !== undefined) return stored.until;
+    if (draft.mode === "new" && draft.end !== undefined) return localInput(draft.end);
     if (draft.mode === "edit" && draft.adda.scheduledTime !== null) return localInput(draft.adda.endsAt);
     if (draft.mode === "repeat" && Number.isFinite(parseLocalTime(when)) && draft.adda.scheduledTime !== null) {
       return localInput(parseLocalTime(when) + draft.adda.endsAt - draft.adda.scheduledTime);

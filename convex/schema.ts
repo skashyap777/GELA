@@ -130,17 +130,20 @@ const applicationTables = {
       v.literal("plan_updated"),
       v.literal("plan_cancelled"),
       v.literal("plan_reminder"),
-      v.literal("seat_available")
+      v.literal("seat_available"),
+      v.literal("tonight_match"),
     ),
     title: v.string(),
     message: v.string(),
     relatedPostId: v.optional(v.id("posts")),
     relatedUserId: v.optional(v.id("users")),
+    tonightMatchKey: v.optional(v.string()),
     read: v.boolean(),
     timestamp: v.number(),
   })
     .index("by_user", ["userId"])
     .index("by_user_and_read", ["userId", "read"])
+    .index("by_user_tonight_match", ["userId", "tonightMatchKey"])
     .index("by_post", ["relatedPostId"])
     .index("by_timestamp", ["timestamp"]),
 
@@ -198,6 +201,7 @@ const applicationTables = {
     locality: v.string(),
     activity: v.string(),
     slot: v.string(),
+    matchAlert: v.optional(v.boolean()),
   })
     .index("by_user_day", ["userId", "dayStart"])
     .index("by_area_activity_slot", ["dayStart", "locality", "activity", "slot"])

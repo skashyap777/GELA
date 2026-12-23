@@ -210,7 +210,8 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
             {current("discover") && <button className="godhuli-tonight" aria-label="I’m free tonight" onClick={() => membersOnly("availability")}>
               <Moon size={15} aria-hidden="true" /><span>Tonight</span>
             </button>}
-            {user && <NotificationBell onOpen={(id) => { setMenuOpen(false); setDraft(null); onOpen(id); }} />}
+            {user && <NotificationBell onTonight={() => goTo("availability")}
+              onOpen={(id) => { setMenuOpen(false); setDraft(null); onOpen(id); }} />}
             <button type="button" aria-label="Open options" aria-haspopup="dialog"
               className="godhuli-icon-button" onClick={() => setMenuOpen(true)}><Menu size={20} aria-hidden="true" /></button>
           </div>
@@ -276,7 +277,7 @@ export function AddaDashboard({ user, selected, onOpen, onSignIn, onSignOut }: {
           : section === "admin" && user?.isAdmin ? <AdminPanel user={user} now={now} onCreateAdda={() => setDraft({ mode: "new" })} onViewAdda={onOpen} />
           : section === "moderate" && user?.isModerator ? <SuperAdminPanel now={now} />
           : section === "availability" && user ? <AvailabilityForm now={now}
-            onHost={(locality, activity, start, content) => setDraft({ mode: "new", locality, activity, start, content })} />
+            onHost={(plan) => setDraft({ mode: "new", ...plan })} />
           : <section className="godhuli-enter godhuli-discover" aria-labelledby="discover-title">
             <div className="godhuli-discover-controls">
               <div className="godhuli-discover-controls-inner">

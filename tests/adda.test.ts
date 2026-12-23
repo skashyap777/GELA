@@ -309,6 +309,43 @@ describe("Adda lifecycle and access", () => {
     expect(await members[1].client.query(api.availability.tonight, filters)).toEqual({ mine: signal, interest: [] });
   });
 
+  test("Tonight alerts opt-in members once per active time-window match", async () => {
+    const { member } = await setup();
+    const [first, second, third, later] = await Promise.all(
+      ["first", "second", "third", "later"].map((name) => member(name)),
+    );
+    const pick = { locality: details.location, activity: details.activity, slot: "5–7 pm" };
+    const optedIn = { ...pick, matchAlert: true };
+    const notices = async (who: typeof first) =>
+      (await who.client.query(api.notifications.list, {})).filter((notice) => notice.type === "tonight_match");
+
+    await first.client.mutation(api.availability.set, optedIn);
+    await second.client.mutation(api.availability.set, { ...pick, matchAlert: false });
+    await later.client.mutation(api.availability.set, { ...optedIn, slot: "7–9 pm" });
+    expect(await notices(first)).toHaveLength(0);
+    expect((await first.client.query(api.availability.tonight, { now })).interest).toEqual([]);
+
+    await third.client.mutation(api.availability.set, optedIn);
+    expect(await notices(first)).toHaveLength(1);
+    expect(await notices(third)).toHaveLength(1);
+    expect(await notices(second)).toHaveLength(0);
+    expect(await notices(later)).toHaveLength(0);
+    expect(await first.client.query(api.availability.tonight, { now })).toEqual({
+      mine: optedIn, interest: [{ ...pick, count: 3 }],
+    });
+
+    await third.client.mutation(api.availability.clear, {});
+    expect((await first.client.query(api.availability.tonight, { now })).interest).toEqual([]);
+    await third.client.mutation(api.availability.set, optedIn);
+    await first.client.mutation(api.availability.set, optedIn);
+    expect(await notices(first)).toHaveLength(1);
+    expect(await notices(third)).toHaveLength(1);
+
+    vi.setSystemTime(now + 2 * hour);
+    expect((await first.client.query(api.availability.tonight, { now: now + 2 * hour })).interest).toEqual([]);
+    await expect(first.client.mutation(api.availability.set, optedIn)).rejects.toThrow("still open");
+  });
+
   test("password accounts receive local alerts and keep their shortlist private", async () => {
     const { t, member } = await setup();
     const host = await member("host");
