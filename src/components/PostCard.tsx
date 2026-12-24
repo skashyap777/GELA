@@ -14,6 +14,7 @@ import { GodhuliDialog } from "./GodhuliDialog";
 import { GameScorebook } from "./GameScorebook";
 import { day, localInput } from "../../shared/adda";
 import { AddaPoll, AddaRecap } from "./GatheringExtras";
+import { DateTimeFields } from "./DateTimeFields";
 
 export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, distance, initialTab }: {
   post: Adda; user: Member | null; distance?: number; initialTab?: AddaTab;
@@ -56,6 +57,7 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
   const participation = addaRequestLabel(post);
   const hasRequest = post.requestStatus === "pending" || post.requestStatus === "waitlisted";
   const going = post.requestStatus === "approved";
+  const canRequest = post.signupsOpen && !post.isHost && !going && !hasRequest && post.requestStatus !== "rejected";
   const attendees = useQuery(api.posts.getAttendees,
     user && detailTab === "people" && post.status !== "cancelled" ? { postId: post._id } : "skip");
   const url = addaShareUrl(post._id);
@@ -127,12 +129,13 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
               <button className="godhuli-icon-button" type="button" aria-label="Share Adda" title="Share Adda" aria-haspopup="dialog" onClick={() => { setShareError(""); setSharing(true); }}>
                 <Share2 size={19} aria-hidden="true" />
               </button>
-              <button className="godhuli-icon-button" type="button" aria-label={preferences?.saved ? "Remove from shortlist" : "Save to shortlist"}
+              <button className={`${quiet} godhuli-save-adda`} type="button" aria-label={preferences?.saved ? "Saved to Shortlist. Remove from Shortlist" : "Save to Shortlist"}
                 aria-pressed={!!preferences?.saved} disabled={busy || (!!user && !preferences)}
                 onClick={() => requireSignIn(() => void run(
                   () => preference({ postId: post._id, kind: "save", enabled: !preferences?.saved }),
                   preferences?.saved ? "Removed from your shortlist." : "Saved to your shortlist."))}>
-                <Bookmark size={19} fill={preferences?.saved ? "currentColor" : "none"} aria-hidden="true" />
+                <Bookmark size={17} fill={preferences?.saved ? "currentColor" : "none"} aria-hidden="true" />
+                {preferences?.saved ? "Saved" : "Save"}
               </button>
               {user && !post.isHost && <button className="godhuli-icon-button" aria-label="More Adda options" title="More options"
                 aria-haspopup="dialog" onClick={() => setOptionsOpen(true)}><Ellipsis size={22} aria-hidden="true" /></button>}
@@ -143,7 +146,7 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
 
       <div className="godhuli-detail-actions">
         {post.isHost && isOpen && <button className={primary} onClick={() => setOptionsOpen(true)}><Settings2 size={17} aria-hidden="true" />Manage Adda</button>}
-        {post.signupsOpen && !post.isHost && !going && !hasRequest && post.requestStatus !== "rejected" &&
+        {canRequest &&
           <button className={primary} disabled={busy} onClick={() => requireSignIn(() => void run(async () => {
             const status = await request({ id: post._id });
             toast.success(status === "waitlisted" ? "You’re on the waitlist." : status === "approved" ? "You’re already going." : "Request sent.");
@@ -157,6 +160,9 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
         {isOpen && (going || post.isHost) && post.scheduledTime !== null && <button className={quiet} type="button" onClick={() => downloadAddaCalendar(post)}>
           <CalendarPlus size={16} aria-hidden="true" />Add to calendar</button>}
       </div>
+      {(canRequest || (isOpen && hasRequest)) && <p className="godhuli-join-help">
+        The host confirms your spot.{post.privateSpot && " You’ll see the exact meeting spot once you’re approved."}
+      </p>}
       <div className="godhuli-view-tabs godhuli-detail-tabs" role="group" aria-label="Adda sections">
         {tabs.map(([value, label]) => <button key={value} aria-pressed={detailTab === value} onClick={() => setDetailTab(value)}>
           {label}{value === "comments" && post.commentCount > 0 && <span className="godhuli-tab-count">{post.commentCount}</span>}
@@ -170,8 +176,9 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
         <div className="godhuli-adda-fact"><dt><MapPin size={16} aria-hidden="true" />Where</dt><dd>{directions
           ? <a className="underline underline-offset-2" target="_blank" rel="noopener noreferrer"
               href={directions}>{post.meetingSpot}</a>
-          : post.privateSpot ? "Exact spot shared with approved guests" : post.location}</dd></div>
-        <div className="godhuli-adda-fact godhuli-adda-fact-split"><dt><Ticket size={16} aria-hidden="true" />Per person</dt><dd>{price}</dd></div>
+          : post.privateSpot ? <>{post.location}<span className="godhuli-fact-note">Exact spot shared after approval</span></> : post.location}</dd></div>
+        <div className="godhuli-adda-fact godhuli-adda-fact-split"><dt><Ticket size={16} aria-hidden="true" />Per person</dt><dd>{price}
+          {post.cost !== null && post.cost > 0 && <span className="godhuli-fact-note">{post.paymentDetails ?? "Ask the host about payment."}</span>}</dd></div>
         <div className="godhuli-adda-fact godhuli-adda-fact-split"><dt><Users size={16} aria-hidden="true" />Joining</dt><dd>{post.signupsOpen ? spots : "Closed"}</dd></div>
       </dl>
       <p className="whitespace-pre-wrap break-words text-slate-100">{post.content}</p>
@@ -303,10 +310,8 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
             <button className={quiet} type="button" onClick={() => setExtension(localInput(post.endsAt + 30 * 60_000))}>+30 minutes</button>
             <button className={quiet} type="button" onClick={() => setExtension(localInput(post.endsAt + 60 * 60_000))}>+1 hour</button>
           </div>
-          <label className="block">New end time (IST)
-            <input className={field} type="datetime-local" required min={localInput(post.endsAt + 60_000)}
-              max={localInput(Date.now() + 30 * day)} value={extension} onChange={(event) => setExtension(event.target.value)} />
-          </label>
+          <DateTimeFields label="New end" min={localInput(post.endsAt + 60_000)}
+            max={localInput(Date.now() + 30 * day)} value={extension} onChange={setExtension} />
           {extensionError && <p className="text-sm text-rose-300" role="alert">{extensionError}</p>}
           <div className="godhuli-actions godhuli-dialog-actions">
             <button className={quiet} type="button" disabled={busy} onClick={() => setExtension(null)}>Back</button>

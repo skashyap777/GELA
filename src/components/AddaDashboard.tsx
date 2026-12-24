@@ -28,7 +28,7 @@ const discoveryKey = "godhuli:discover";
 const signupChoices = [["any", "Any"], ["open", "Open"], ["closed", "Closed"]] as const;
 const dateChoices = [["all", "Any time"], ["soon", "Soon"], ["tonight", "Tonight"], ["weekend", "Weekend"]] as const;
 
-function readDiscovery(): { view?: AddaView; time?: FeedTime; locality?: string; activity?: string } {
+function readDiscovery(): { view?: AddaView; viewChosen?: boolean; time?: FeedTime; locality?: string; activity?: string } {
   try { return JSON.parse(sessionStorage.getItem(discoveryKey) ?? "{}") ?? {}; }
   catch { return {}; }
 }
@@ -95,6 +95,7 @@ export function AddaDashboard({ user, selected, landing, addaTab, onOpen, onSign
   const [filtersAtOpen] = useState(readDiscovery);
   const [time, setTime] = useState<FeedTime>(filtersAtOpen.time ?? "all");
   const [discoverView, setDiscoverView] = useState<AddaView>(filtersAtOpen.view ?? "upcoming");
+  const [discoverViewChosen, setDiscoverViewChosen] = useState(filtersAtOpen.viewChosen ?? false);
   const [mineView, setMineView] = useState<AddaView>("upcoming");
   const [locality, setLocality] = useState(filtersAtOpen.locality ?? "");
   const [activity, setActivity] = useState(filtersAtOpen.activity ?? "");
@@ -115,15 +116,20 @@ export function AddaDashboard({ user, selected, landing, addaTab, onOpen, onSign
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
-    try { sessionStorage.setItem(discoveryKey, JSON.stringify({ view: discoverView, time, locality, activity })); } catch { /* Storage is optional. */ }
-  }, [discoverView, time, locality, activity]);
+    try { sessionStorage.setItem(discoveryKey, JSON.stringify({ view: discoverView, viewChosen: discoverViewChosen, time, locality, activity })); } catch { /* Storage is optional. */ }
+  }, [discoverView, discoverViewChosen, time, locality, activity]);
 
   const filters = { now, locality: locality || undefined, activity: activity || undefined };
   const browsing = !selected && section === "discover" && !draft;
   const range = discoverView === "upcoming" && time !== "all" ? discoveryWindow(now, time) : {};
   const feed = usePaginatedQuery(api.posts.browseLifecycle, browsing ? { ...range, ...filters, view: discoverView } : "skip", { initialNumItems: 16 });
   const emptyDiscover = browsing && feed.status === "Exhausted" && feed.results.length === 0;
-  const nextPlan = useQuery(api.posts.nextOpen, emptyDiscover ? { now } : "skip");
+  const autoShowLive = emptyDiscover && !discoverViewChosen && discoverView === "upcoming" && time === "all" && !locality && !activity;
+  const live = useQuery(api.posts.browseLifecycle, autoShowLive ? { now, view: "ongoing", paginationOpts: { numItems: 16, cursor: null } } : "skip");
+  const livePosts = live?.page.slice(0, 3) ?? [];
+  const checkingLive = autoShowLive && live === undefined;
+  const showEmpty = emptyDiscover && !checkingLive && !livePosts.length;
+  const nextPlan = useQuery(api.posts.nextOpen, showEmpty ? { now } : "skip");
   const detail = useQuery(api.posts.getPost, selected ? { id: selected, now } : "skip");
   const myFilters = user && section === "mine" && mineTab === "plans" && !selected && !draft ? { ...filters, view: mineView } : "skip";
   const hosted = usePaginatedQuery(api.posts.myHostedLifecycle, myFilters, { initialNumItems: 16 });
@@ -163,6 +169,11 @@ export function AddaDashboard({ user, selected, landing, addaTab, onOpen, onSign
     setDraft({ mode: "new", locality, activity: activity || undefined });
   }
 
+  function selectDiscoverView(view: AddaView) {
+    setDiscoverView(view);
+    setDiscoverViewChosen(true);
+  }
+
   function showDistances() {
     if (!navigator.geolocation) { toast.error("Location is unavailable in this browser."); return; }
     navigator.geolocation.getCurrentPosition(({ coords }) => setCoordinates(coords),
@@ -171,7 +182,7 @@ export function AddaDashboard({ user, selected, landing, addaTab, onOpen, onSign
 
   const current = (next: Section) => !draft && !selected && section === next ? "page" : undefined;
   const activeView = section === "mine" ? mineView : discoverView;
-  const setActiveView = section === "mine" ? setMineView : setDiscoverView;
+  const setActiveView = section === "mine" ? setMineView : selectDiscoverView;
   const signupView = activeView === "open" || activeView === "closed";
   const dateFiltered = section === "discover" && activeView === "upcoming" && time !== "all";
   const filterCount = Number(Boolean(locality)) + Number(Boolean(activity)) + Number(signupView) + Number(dateFiltered);
@@ -217,9 +228,6 @@ export function AddaDashboard({ user, selected, landing, addaTab, onOpen, onSign
           </div>
           <nav aria-label="Main navigation" className="godhuli-desktop-nav">{navigation}</nav>
           <div className="godhuli-header-tools">
-            {current("discover") && <button className="godhuli-tonight" aria-label="I’m free tonight" onClick={() => membersOnly("availability")}>
-              <Moon size={15} aria-hidden="true" /><span>Tonight</span>
-            </button>}
             {user && <NotificationBell fromPush={landing === "notifications"} onTonight={() => goTo("availability")}
               onOpen={(id, tab) => { setMenuOpen(false); setDraft(null); onOpen(id, tab); }} />}
             <button type="button" aria-label="Open options" aria-haspopup="dialog"
@@ -275,7 +283,7 @@ export function AddaDashboard({ user, selected, landing, addaTab, onOpen, onSign
           </> : <>
             {saved === undefined && <p role="status" className="godhuli-muted text-sm">Loading your shortlist…</p>}
             {saved?.length === 0 && <div className="godhuli-discover-empty">
-              <p>Save an Adda you like to find it here later.</p>
+              <p>Open an Adda and tap Save to find it here later.</p>
               <button className={quiet} onClick={() => goTo("discover")}>Browse Addas</button>
             </div>}
             {saved && <AddaList posts={saved} coordinates={coordinates} onOpen={onOpen} personal />}
@@ -283,6 +291,9 @@ export function AddaDashboard({ user, selected, landing, addaTab, onOpen, onSign
         </section> : section === "profile" && user ? <div className="godhuli-enter godhuli-profile-page">
           <ProfileModal user={user} onDeleted={onSignOut} />
           <MemberSettings user={user} />
+          <button type="button" className={`${quiet} justify-self-start`} onClick={() => goTo("feedback")}>
+            <MessageSquare size={17} aria-hidden="true" />Send feedback
+          </button>
         </div> : section === "feedback" && user ? <FeedbackForm onClose={() => goTo("discover")} />
           : section === "admin" && user?.isAdmin ? <AdminPanel user={user} now={now} onCreateAdda={() => setDraft({ mode: "new" })}
             onStartSeries={() => setDraft(saahPhotoStarter(Date.now()))} onViewAdda={onOpen} />
@@ -296,18 +307,28 @@ export function AddaDashboard({ user, selected, landing, addaTab, onOpen, onSign
                   <h1 id="discover-title" className="godhuli-page-title">Discover</h1>
                   {filterButton}
                 </div>
-                <LifecycleTabs label="Discover status" view={discoverView} onChange={setDiscoverView} />
+                <div className="godhuli-discover-intro">
+                  <p>An Adda is a small hangout. Find one in Guwahati.</p>
+                  <button type="button" className={primary} onClick={() => membersOnly("availability")}>
+                    <Moon size={17} aria-hidden="true" />I’m free tonight
+                  </button>
+                </div>
+                <LifecycleTabs label="Discover status" view={discoverView} onChange={selectDiscoverView} />
                 {filterSummary}
               </div>
             </div>
-            {feed.status === "LoadingFirstPage" && <p role="status">Loading Addas…</p>}
-            {emptyDiscover && <>
+            {(feed.status === "LoadingFirstPage" || checkingLive) && <p role="status">{checkingLive ? "Checking what’s live…" : "Loading Addas…"}</p>}
+            {livePosts.length > 0 && <section className="godhuli-next-plan" aria-labelledby="godhuli-live-highlight">
+              <div className="godhuli-section-heading">
+                <h2 id="godhuli-live-highlight">Happening now</h2>
+                <button type="button" className={quiet} onClick={() => selectDiscoverView("ongoing")}>View Live now</button>
+              </div>
+              <AddaList posts={livePosts} coordinates={coordinates} onOpen={onOpen} grouped />
+            </section>}
+            {showEmpty && <>
               <div className="godhuli-discover-empty">
-                <p>{filterCount ? "No Addas match those filters." : discoverView === "ongoing" ? "It’s quiet right now." : discoverView === "past" ? "No Addas have wrapped up yet." : "Nothing on the adda calendar yet."}</p>
-                <div className="godhuli-actions">
-                  <button className={quiet} onClick={() => membersOnly("availability")}><Moon size={16} aria-hidden="true" />I’m free tonight</button>
-                  {filterCount > 0 && <button className={quiet} onClick={resetFilters}>Clear filters</button>}
-                </div>
+                <p>{filterCount ? "No Addas match those filters." : discoverView === "ongoing" ? "It’s quiet right now." : discoverView === "past" ? "No Addas have wrapped up yet." : "No upcoming Addas yet."}</p>
+                {filterCount > 0 && <button className={quiet} onClick={resetFilters}>Clear filters</button>}
               </div>
               {nextPlan && <section className="godhuli-next-plan" aria-label="Next available Adda">
                 <h2>Next available Adda</h2><AddaList posts={[nextPlan]} coordinates={coordinates} onOpen={onOpen} grouped />

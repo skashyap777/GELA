@@ -8,6 +8,7 @@ export const planFields = {
   title: v.optional(v.string()), pollOptions: v.optional(v.array(v.string())),
   content: v.string(), location: v.string(), scheduledTime: v.number(), endsAt: v.number(), activity: v.string(),
   meetingSpot: v.string(), privateSpot: v.boolean(), cost: v.number(), maxParticipants: v.number(),
+  paymentDetails: v.optional(v.string()),
   soloWelcome: v.boolean(), beginnerFriendly: v.boolean(),
 };
 
@@ -21,6 +22,7 @@ export function validatePlan(
   if (input.pollOptions && input.pollOptions.length > 2) throw new ConvexError("A poll can have two choices.");
   const pollOptions = input.pollOptions?.map((option) => option.trim()).filter(Boolean);
   const meetingSpot = input.meetingSpot.trim();
+  const paymentDetails = input.cost > 0 ? input.paymentDetails?.trim() : undefined;
   if (!content || content.length > 600 || !meetingSpot || meetingSpot.length > 120) {
     throw new ConvexError("Enter a description and a public venue or landmark.");
   }
@@ -29,8 +31,11 @@ export function validatePlan(
       pollOptions[0].toLowerCase() === pollOptions[1].toLowerCase())) {
     throw new ConvexError("Enter two different poll choices of up to 36 characters each.");
   }
-  if (input.privateSpot && [title, content, ...(pollOptions ?? [])].some((text) => text?.toLowerCase().includes(meetingSpot.toLowerCase()))) {
-    throw new ConvexError("Remove the private meeting spot from the name, description, and poll.");
+  if (paymentDetails !== undefined && (!paymentDetails || paymentDetails.length > 160 || /[\r\n]/.test(paymentDetails))) {
+    throw new ConvexError("Explain what the price covers and how guests pay in up to 160 characters.");
+  }
+  if (input.privateSpot && [title, content, paymentDetails, ...(pollOptions ?? [])].some((text) => text?.toLowerCase().includes(meetingSpot.toLowerCase()))) {
+    throw new ConvexError("Remove the private meeting spot from public text, including the payment details.");
   }
   if (!localities.some((value) => value === input.location) || !activities.some((value) => value === input.activity)) {
     throw new ConvexError("Choose a Guwahati locality and an activity.");
@@ -49,7 +54,7 @@ export function validatePlan(
     throw new ConvexError("Pick a future start time within the next 30 days.");
   }
   if (!fixedSchedule) validateEndTime(input.endsAt, input.scheduledTime, now);
-  return { ...input, title, pollOptions: pollOptions?.length ? pollOptions : undefined, content, meetingSpot };
+  return { ...input, title, pollOptions: pollOptions?.length ? pollOptions : undefined, content, meetingSpot, paymentDetails };
 }
 
 export function validateEndTime(endsAt: number, after: number, now: number) {
@@ -110,7 +115,8 @@ export async function presentPlan(ctx: QueryCtx, post: Doc<"posts">, user: Doc<"
     content: post.content, location: post.location ?? "Guwahati",
     scheduledTime: post.scheduledTime ?? null, endsAt: endOf(post), activity: post.activity ?? "Other",
     meetingSpot: !post.privateSpot || isHost || going ? post.meetingSpot ?? null : null,
-    privateSpot: post.privateSpot ?? false, cost: post.cost ?? null, maxParticipants: post.maxParticipants ?? null,
+    privateSpot: post.privateSpot ?? false, cost: post.cost ?? null,
+    paymentDetails: (post.cost ?? 0) > 0 ? post.paymentDetails ?? null : null, maxParticipants: post.maxParticipants ?? null,
     spotsLeft: spotsLeft(post), soloWelcome: post.soloWelcome ?? false, beginnerFriendly: post.beginnerFriendly ?? false,
     status, inProgress: status === "open" && post.scheduledTime !== undefined && post.scheduledTime <= now,
     signupsOpen: signupsOpen(post, now), requestStatus: going && !isHost ? "approved" as const : request?.status ?? null,

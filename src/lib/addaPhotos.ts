@@ -20,6 +20,7 @@ const subjects: { words: RegExp; photo: Photo }[] = [
 ];
 
 export function addaPhoto({ content, activity, location }: { content: string; activity: string; location: string }): Photo {
+  if (activity === "Chai") return saah;
   const match = (text: string) => subjects.find(({ words }) => words.test(text))?.photo;
   return match(content) ?? match(activity) ?? match(location)
     ?? (activity === "Food" ? { sheet: "food", tile: 5 } : activity === "Walk" ? lake : riverside);

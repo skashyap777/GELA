@@ -137,7 +137,7 @@ function AccountSecurity({ admin }: { admin: boolean }) {
         } catch (failure) { setError(message(failure)); }
         finally { setBusy(false); }
       }}>
-        <p>Generate a one-time recovery code. This replaces any previous code.</p>
+        <p>Save a one-time code so you can reset your password if you forget it. A new code replaces your previous one.</p>
         <label className="block">Current password<input className={field} type="password" required autoComplete="current-password"
           maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} /></label>
         {error && <p role="alert" className="text-rose-300">{error}</p>}

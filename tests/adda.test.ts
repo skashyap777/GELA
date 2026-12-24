@@ -361,6 +361,24 @@ describe("Adda lifecycle and access", () => {
     expect((await t.query(api.posts.nextOpen, { now }))?._id).toBe(rows[1]._id);
   });
 
+  test("paid Addas show payment instructions without exposing private meeting details", async () => {
+    const { t, member } = await setup();
+    const host = await member("host");
+    const paid = { ...details, cost: 120 };
+    const legacyId = await host.client.mutation(api.posts.createPost, paid);
+    expect(await t.query(api.posts.getPost, { id: legacyId, now })).toMatchObject({ cost: 120, paymentDetails: null });
+    await expect(host.client.mutation(api.posts.createPost, { ...paid, paymentDetails: "   " })).rejects.toThrow("what the price covers");
+    await expect(host.client.mutation(api.posts.createPost, { ...paid, paymentDetails: `Pay at ${details.meetingSpot}` }))
+      .rejects.toThrow("Remove the private meeting spot");
+
+    const paymentDetails = "Pay for your own order at the venue.";
+    await host.client.mutation(api.posts.edit, { ...paid, id: legacyId, paymentDetails });
+    expect(await t.query(api.posts.getPost, { id: legacyId, now })).toMatchObject({ cost: 120, paymentDetails, meetingSpot: null });
+    expect(await t.query(api.posts.sharePreview, { id: legacyId })).not.toHaveProperty("paymentDetails");
+    await host.client.mutation(api.posts.edit, { ...details, id: legacyId });
+    expect(await t.query(api.posts.getPost, { id: legacyId, now })).toMatchObject({ cost: 0, paymentDetails: null });
+  });
+
   test("guests can vote before an Adda and confirmed attendees can answer a private recap", async () => {
     const { member } = await setup();
     const host = await member("host");

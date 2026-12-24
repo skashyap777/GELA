@@ -8,6 +8,7 @@ import { field, formatAddaSchedule, formatTime, message, nextOccurrence, primary
 import type { Adda } from "../lib/adda";
 import { addaPhoto, journalPhotoUrl } from "../lib/addaPhotos";
 import { GodhuliDialog } from "./GodhuliDialog";
+import { DateTimeFields } from "./DateTimeFields";
 
 export type Draft =
   | { mode: "edit"; adda: Adda }
@@ -42,7 +43,7 @@ const durations = [["60", "1 hr"], ["120", "2 hrs"], ["180", "3 hrs"], ["custom"
 type Duration = (typeof durations)[number][0];
 type StoredDraft = { activity?: string; locality?: string; content?: string; privateSpot?: boolean; cost?: string;
   capacity?: string; soloWelcome?: boolean; beginnerFriendly?: boolean; when?: string; until?: string; duration?: Duration;
-  name?: string; pollOptions?: string[]; weeklyOccurrences?: number };
+  name?: string; pollOptions?: string[]; weeklyOccurrences?: number; paymentDetails?: string };
 
 function parseLocalTime(value: string) {
   return Date.parse(value + ":00+05:30");
@@ -68,6 +69,7 @@ export function PostComposer({ draft, userId, onSaved }: { draft: Draft; userId:
   const [meetingSpot, setMeetingSpot] = useState(draft.mode === "edit" ? source?.meetingSpot ?? "" : "");
   const [privateSpot, setPrivateSpot] = useState(stored.privateSpot ?? source?.privateSpot ?? true);
   const [cost, setCost] = useState(stored.cost ?? String(source?.cost ?? 0));
+  const [paymentDetails, setPaymentDetails] = useState(stored.paymentDetails ?? source?.paymentDetails ?? "");
   const [capacity, setCapacity] = useState(stored.capacity ?? String(source?.maxParticipants ?? 6));
   const [soloWelcome, setSoloWelcome] = useState(stored.soloWelcome ?? source?.soloWelcome ?? true);
   const [beginnerFriendly, setBeginnerFriendly] = useState(stored.beginnerFriendly ?? source?.beginnerFriendly ?? starter?.beginnerFriendly ?? false);
@@ -103,9 +105,9 @@ export function PostComposer({ draft, userId, onSaved }: { draft: Draft; userId:
 
   useEffect(() => {
     try { sessionStorage.setItem(key, JSON.stringify({ activity, locality, content, privateSpot, cost, capacity, soloWelcome, beginnerFriendly,
-      when, until, duration: durationChoice, name, pollOptions, weeklyOccurrences })); }
+      when, until, duration: durationChoice, name, pollOptions, weeklyOccurrences, paymentDetails })); }
     catch { /* The form stays usable when browser storage is disabled. */ }
-  }, [key, activity, locality, content, privateSpot, cost, capacity, soloWelcome, beginnerFriendly, when, until, durationChoice, name, pollOptions, weeklyOccurrences]);
+  }, [key, activity, locality, content, privateSpot, cost, capacity, soloWelcome, beginnerFriendly, when, until, durationChoice, name, pollOptions, weeklyOccurrences, paymentDetails]);
 
   const originalStart = draft.mode === "edit" ? draft.adda.scheduledTime : null;
   const fixedStart = draft.mode === "edit" && (scheduleLocked || draft.adda.inProgress) ? originalStart : null;
@@ -113,6 +115,7 @@ export function PostComposer({ draft, userId, onSaved }: { draft: Draft; userId:
   const endsAt = fixedStart !== null && source ? source.endsAt
     : durationChoice === "custom" ? parseLocalTime(until) : scheduledTime + Number(durationChoice) * 60_000;
   const occurrences = draft.mode === "edit" || tonightSlot ? 1 : weeklyOccurrences;
+  const paid = Number(cost) > 0;
   const now = Date.now();
   const earliest = localInput(Math.floor(now / 60_000) * 60_000 + 60_000);
   const latest = localInput(now + 30 * day);
@@ -131,6 +134,7 @@ export function PostComposer({ draft, userId, onSaved }: { draft: Draft; userId:
     setBusy(true);
     setError("");
     const input = { activity, location: locality, title: name, pollOptions, content, meetingSpot, privateSpot, cost: Number(cost),
+      paymentDetails: paid ? paymentDetails : undefined,
       maxParticipants: Number(capacity), scheduledTime, endsAt, soloWelcome, beginnerFriendly };
     try {
       const id = draft.mode === "edit" ? draft.adda._id
@@ -168,9 +172,13 @@ export function PostComposer({ draft, userId, onSaved }: { draft: Draft; userId:
           setError("Enter two different poll choices.");
           return;
         }
-        if (privateSpot && meetingSpot.trim() && [name, content, ...pollOptions].some((text) =>
+        if (paid && !paymentDetails.trim()) {
+          setError("Explain what the price covers and how guests pay.");
+          return;
+        }
+        if (privateSpot && meetingSpot.trim() && [name, content, ...(paid ? [paymentDetails] : []), ...pollOptions].some((text) =>
           text.toLowerCase().includes(meetingSpot.trim().toLowerCase()))) {
-          setError("Remove the private meeting spot from the name, description, and poll.");
+          setError("Remove the private meeting spot from public text, including the payment details.");
           return;
         }
         setError("");
@@ -215,15 +223,15 @@ export function PostComposer({ draft, userId, onSaved }: { draft: Draft; userId:
           <legend>When <span>IST</span></legend>
           {fixedStart === null ? <>
             {tonightSlot && <p className="godhuli-muted text-sm">Keep this Adda in the {tonightSlot} Tonight window.</p>}
-            <label>Starts<input className={field} type="datetime-local" min={earliest} max={latest}
-              required value={when} onChange={(event) => { setWhen(event.target.value); setError(""); }} /></label>
+            <DateTimeFields label="Starts" min={earliest} max={latest} value={when}
+              onChange={(value) => { setWhen(value); setError(""); }} />
             <div className="godhuli-composer-durations" role="group" aria-label="How long">
               {durations.map(([value, label]) => <button key={value} type="button" aria-pressed={durationChoice === value}
                 onClick={() => chooseDuration(value)}>{label}</button>)}
             </div>
-            {durationChoice === "custom" && <label>Ends<input className={field} type="datetime-local" max={latest}
+            {durationChoice === "custom" && <DateTimeFields label="Ends" max={latest}
               min={Number.isFinite(scheduledTime) ? localInput(scheduledTime + 60_000) : earliest}
-              required value={until} onChange={(event) => { setUntil(event.target.value); setError(""); }} /></label>}
+              value={until} onChange={(value) => { setUntil(value); setError(""); }} />}
             {schedule && <p className="godhuli-composer-time" aria-live="polite"><Clock3 size={15} aria-hidden="true" />{schedule}</p>}
           </> : <>
             <p className="godhuli-composer-time"><Clock3 size={15} aria-hidden="true" />{schedule}</p>
@@ -249,6 +257,10 @@ export function PostComposer({ draft, userId, onSaved }: { draft: Draft; userId:
             <label>Cost per person (₹)<input className={field} type="number" min="0" max="10000" required value={cost} onChange={(event) => setCost(event.target.value)} />
               <span className="godhuli-muted text-xs">₹0 means free</span></label>
           </div>
+          {paid && <label>What does the price cover and how do guests pay?
+            <input className={field} value={paymentDetails} required maxLength={160} onChange={(event) => setPaymentDetails(event.target.value)}
+              placeholder="For example, pay for your own food at the venue" />
+          </label>}
           <details className="godhuli-composer-disclosure">
             <summary>Guest preferences <ChevronDown size={16} aria-hidden="true" /></summary>
             <div className="godhuli-composer-checks">
@@ -272,7 +284,8 @@ export function PostComposer({ draft, userId, onSaved }: { draft: Draft; userId:
             {Array.from({ length: occurrences - 1 }, (_, index) => scheduledTime + (index + 1) * 7 * day).map((time) =>
               <li key={time}>{formatTime(time)}</li>)}
           </ul>}
-          <p>{Number(cost) === 0 ? "Free" : `₹${cost} per person`} · {capacity} total spots</p>
+          <p>{paid ? `₹${cost} per person` : "Free"} · {capacity} total spots</p>
+          {paid && <p className="godhuli-muted text-sm">{paymentDetails.trim()}</p>}
           <p className="godhuli-muted">{privateSpot ? "Meeting spot shared after approval" : meetingSpot}</p>
           <p className="whitespace-pre-wrap break-words">{content}</p>
           {(soloWelcome || beginnerFriendly) && <p className="godhuli-muted text-sm">

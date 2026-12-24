@@ -29,4 +29,10 @@ describe("Adda photography", () => {
     expect(addaPhoto({ content: "Come hang out", activity: "Chai", location: "Zoo Road" })).toEqual({ sheet: "food", tile: 0 });
     expect(addaPhoto({ content: "Come hang out", activity: "Other", location: "Zoo Road" })).toEqual({ sheet: "local", tile: 1 });
   });
+
+  test("keeps the chai cover for a Chai Adda that mentions pizza", () => {
+    const content = "Chai and maybe a pizza later";
+    expect(journalPhotoUrl(addaPhoto({ content, activity: "Chai", location: "VIP Road" }))).toBe("/journal/food-0.jpg");
+    expect(journalPhotoUrl(addaPhoto({ content, activity: "Food", location: "VIP Road" }))).toBe("/journal/food-2.jpg");
+  });
 });

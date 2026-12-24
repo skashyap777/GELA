@@ -12,7 +12,7 @@ export function AddaList({ posts, onOpen, coordinates, grouped = false, personal
   return <ul className="godhuli-adda-list">
     {posts.map((post) => {
       const distance = coordinates && localityDistance(coordinates, post.location);
-      const cost = post.cost === null ? "Ask host for cost" : post.cost === 0 ? "Free" : `₹${post.cost}`;
+      const cost = post.cost === null ? "Ask host for cost" : post.cost === 0 ? "Free" : `₹${post.cost} per person`;
       const availability = post.status === "cancelled" ? "Cancelled" : post.status === "completed" ? wrappedUpLabel
         : !post.signupsOpen ? "Signups closed" : post.spotsLeft === null ? null
           : post.spotsLeft === 0 ? "Waitlist open" : `${post.spotsLeft} ${post.spotsLeft === 1 ? "spot" : "spots"} left`;

@@ -4,7 +4,7 @@
 @tailwind utilities;
 
 .godhuli-next-plan { margin-block: 1.35rem; }
-.godhuli-next-plan > h2 { margin-block-end: .5rem; font-size: 1.2rem; }
+.godhuli-next-plan h2 { margin-block-end: .5rem; font-size: 1.2rem; }
 .godhuli-gathering-card {
   display: grid;
   gap: .55rem;
@@ -128,6 +128,12 @@ body {
 .godhuli-composer-section legend span { margin-inline-start: .25rem; color: var(--muted); font-size: .7rem; font-weight: 650; }
 .godhuli-composer-section label { display: block; min-width: 0; font-size: .84rem; }
 .godhuli-composer-section .godhuli-field { background: var(--surface); }
+.godhuli-date-time { min-width: 0; padding: 0; border: 0; }
+.godhuli-date-time > legend { margin-block-end: .3rem; font-weight: 750; }
+.godhuli-date-time-fields { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: .55rem; }
+.godhuli-date-time-fields label { display: block; min-width: 0; color: var(--muted); font-size: .82rem; }
+.godhuli-date-time-fields input { display: block; box-sizing: border-box; width: 100%; min-width: 0; padding-inline: .55rem; font-size: 1rem; }
+.godhuli-date-time-fields input::-webkit-datetime-edit { padding: 0; }
 .godhuli-composer-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; align-items: start; }
 .godhuli-composer-durations { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .2rem; border-bottom: 1px solid var(--edge); }
 .godhuli-composer-durations button {
@@ -204,8 +210,6 @@ body {
 .godhuli-shell { position: relative; max-width: 64rem; margin-inline: auto; padding: clamp(.8rem, 3vw, 1.5rem) var(--page-gutter) calc(var(--mobile-nav-height) + 1.25rem + env(safe-area-inset-bottom)); }
 .godhuli-shell > * + * { margin-block-start: 1rem; }
 .godhuli-shell-discover { max-width: none; padding-inline: 0; padding-top: 0; }
-.godhuli-tonight { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 44px; min-height: 44px; padding-inline: .35rem; border-radius: .55rem; color: var(--accent); font-size: .8rem; font-weight: 750; }
-.godhuli-tonight:hover { color: var(--ink); }
 .godhuli-tonight-page { display: grid; gap: 1rem; width: min(100%, 36rem); margin-inline: auto; }
 .godhuli-tonight-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
 .godhuli-tonight-heading p { margin-top: .25rem; font-size: .85rem; }
@@ -258,7 +262,19 @@ body {
   pointer-events: none;
 }
 .godhuli-discover .godhuli-filter-trigger { margin-inline-end: -.45rem; }
-.godhuli-discover .godhuli-view-tabs button { flex: 1; }
+.godhuli-discover-intro { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .55rem 1rem; margin-block: .25rem .65rem; }
+.godhuli-discover-intro p { color: var(--ink); font-size: .875rem; }
+.godhuli-discover .godhuli-view-tabs { gap: 0; background: var(--surface); }
+.godhuli-discover .godhuli-view-tabs button { flex: 1; color: var(--ink); }
+.godhuli-discover .godhuli-view-tabs button[aria-pressed="true"] { background: #e5eddf; color: var(--accent); }
+.godhuli-save-adda { flex: none; }
+.godhuli-save-adda[aria-pressed="true"] { background: #e5eddf; color: var(--accent); }
+.godhuli-join-help, .godhuli-fact-note { color: var(--muted); font-size: .83rem; line-height: 1.45; overflow-wrap: anywhere; }
+.godhuli-join-help { margin-block: .35rem .6rem; }
+.godhuli-fact-note { display: block; margin-block-start: .15rem; }
+.godhuli-auth-invite > summary { cursor: pointer; color: var(--accent); font-size: .9rem; font-weight: 750; }
+.godhuli-auth-invite[open] > summary { margin-bottom: .4rem; }
+.godhuli-auth-invite label { margin-block-start: .35rem; }
 .godhuli-my-addas { display: grid; gap: .4rem; width: min(100%, 46rem); margin-inline: auto; }
 .godhuli-my-addas .godhuli-view-tabs button { flex: 1; }
 .godhuli-my-addas-group { padding-top: .5rem; }
@@ -463,8 +479,8 @@ html:has(.godhuli-dialog[open]) { overflow: hidden; }
 @keyframes godhuli-sheet-in { from { opacity: 0; transform: translateY(.8rem); } to { opacity: 1; transform: translateY(0); } }
 .godhuli-enter { animation: godhuli-enter .24s ease-out both; }
 @keyframes godhuli-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-@media (max-width: 360px) {
-  .godhuli-tonight span { display: none; }
+@media (max-width: 380px) {
+  .godhuli-date-time-fields { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 800px) {
   .godhuli-mobile-nav { display: none; }

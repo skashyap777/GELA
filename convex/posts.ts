@@ -65,7 +65,8 @@ export const edit = mutation({ args: { id: v.id("posts"), ...planFields }, handl
   if (planStatus(post, now) !== "open") throw new ConvexError("You can edit an upcoming or in-progress Adda.");
   const fixedSchedule = post.scheduledTime !== undefined && post.scheduledTime <= now
     ? { scheduledTime: post.scheduledTime, endsAt: endOf(post) } : undefined;
-  const plan = validatePlan({ ...input, title: input.title ?? post.title, pollOptions: input.pollOptions ?? post.pollOptions }, now, fixedSchedule);
+  const plan = validatePlan({ ...input, title: input.title ?? post.title, pollOptions: input.pollOptions ?? post.pollOptions,
+    paymentDetails: input.paymentDetails ?? post.paymentDetails }, now, fixedSchedule);
   if (post.tonightMatchKey && (post.location !== plan.location || post.activity !== plan.activity ||
       post.scheduledTime !== plan.scheduledTime || post.endsAt !== plan.endsAt)) {
     throw new ConvexError("This Tonight match has a fixed activity, area, and schedule. You can extend it once it starts.");

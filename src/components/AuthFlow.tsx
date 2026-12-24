@@ -67,12 +67,19 @@ export function AuthFlow({ onBack }: { onBack: () => void }) {
             </button>
             </div>
           </div>
-          {flow === "signUp" && <label className="block">Setup code (if invited)
-            <input name="setupCode" className={field} maxLength={64} autoComplete="off" autoCapitalize="none" spellCheck={false} />
-          </label>}
-          {flow === "recover" && <label className="block">Recovery code
-            <input name="recoveryCode" className={field} required maxLength={36} autoComplete="off" spellCheck={false} />
-          </label>}
+          {flow === "signUp" && <details className="godhuli-auth-invite">
+            <summary>Have an invite code?</summary>
+            <p className="godhuli-muted text-sm">Use the setup code only if you received an invitation from Godhuli.</p>
+            <label className="block">Setup code
+              <input name="setupCode" className={field} maxLength={64} autoComplete="off" autoCapitalize="none" spellCheck={false} />
+            </label>
+          </details>}
+          {flow === "recover" && <div>
+            <label className="block">Recovery code
+              <input name="recoveryCode" className={field} required maxLength={36} autoComplete="off" spellCheck={false} aria-describedby="godhuli-recovery-help" />
+            </label>
+            <p id="godhuli-recovery-help" className="godhuli-muted text-sm">Enter the one-time code you saved from Profile to reset your password.</p>
+          </div>}
           {flow === "signUp" && <p className="text-sm text-slate-300">Use at least 8 characters. You can set up an optional recovery code in Profile.</p>}
           {notice && <p role="status" className="godhuli-muted">{notice}</p>}
           {error && <p role="alert" className="text-rose-300">{error}</p>}
@@ -84,7 +91,7 @@ export function AuthFlow({ onBack }: { onBack: () => void }) {
             setShowPassword(false);
             setFlow(flow === "signIn" ? "signUp" : "signIn");
           }}>{flow === "signIn" ? "Create an account" : "Back to sign in"}</button>
-          {flow === "signIn" && <button className={quiet} type="button" onClick={() => { setError(""); setNotice(""); setShowPassword(false); setFlow("recover"); }}>Use a recovery code</button>}
+          {flow === "signIn" && <button className={quiet} type="button" onClick={() => { setError(""); setNotice(""); setShowPassword(false); setFlow("recover"); }}>Forgot password?</button>}
         </div>
       </div>
     </main>

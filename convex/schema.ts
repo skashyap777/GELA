@@ -64,6 +64,7 @@ const applicationTables = {
     meetingSpot: v.optional(v.string()),
     privateSpot: v.optional(v.boolean()),
     cost: v.optional(v.number()),
+    paymentDetails: v.optional(v.string()),
     soloWelcome: v.optional(v.boolean()),
     beginnerFriendly: v.optional(v.boolean()),
     status: v.optional(v.union(v.literal("open"), v.literal("cancelled"), v.literal("completed"), v.literal("removed"))),
