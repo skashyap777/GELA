@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { toast } from "sonner";
-import { Bookmark, CalendarDays, ChevronDown, Compass, Menu, MessageSquare, Moon, Radar, Shield, SlidersHorizontal, SquarePlus, UserRound } from "lucide-react";
+import { Bookmark, CalendarDays, ChevronDown, ChevronRight, Compass, Menu, MessageSquare, Moon, Radar, Shield, SlidersHorizontal, SquarePlus, UserRound } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import { activities, addaViews, discoveryWindow, localities, type AddaView } from "../../shared/adda";
 import { button, field, message, primary, quiet } from "../lib/adda";
@@ -309,8 +309,10 @@ export function AddaDashboard({ user, selected, landing, addaTab, onOpen, onSign
                 </div>
                 <div className="godhuli-discover-intro">
                   <p>An Adda is a small hangout. Find one in Guwahati.</p>
-                  <button type="button" className={primary} onClick={() => membersOnly("availability")}>
-                    <Moon size={17} aria-hidden="true" />I’m free tonight
+                  <button type="button" className="godhuli-discover-tonight" onClick={() => membersOnly("availability")}>
+                    <Moon size={17} aria-hidden="true" />
+                    <span>I’m free tonight</span>
+                    <ChevronRight size={16} aria-hidden="true" />
                   </button>
                 </div>
                 <LifecycleTabs label="Discover status" view={discoverView} onChange={selectDiscoverView} />

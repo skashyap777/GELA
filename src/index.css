@@ -262,11 +262,33 @@ body {
   pointer-events: none;
 }
 .godhuli-discover .godhuli-filter-trigger { margin-inline-end: -.45rem; }
-.godhuli-discover-intro { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .55rem 1rem; margin-block: .25rem .65rem; }
-.godhuli-discover-intro p { color: var(--ink); font-size: .875rem; }
-.godhuli-discover .godhuli-view-tabs { gap: 0; background: var(--surface); }
-.godhuli-discover .godhuli-view-tabs button { flex: 1; color: var(--ink); }
-.godhuli-discover .godhuli-view-tabs button[aria-pressed="true"] { background: #e5eddf; color: var(--accent); }
+.godhuli-discover-intro { display: grid; gap: .55rem; margin-block: .15rem .65rem; }
+.godhuli-discover-intro p { color: var(--muted); font-size: .875rem; line-height: 1.45; }
+.godhuli-discover-tonight {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .55rem;
+  min-height: 44px; padding: .45rem .65rem; border: 1px solid #d5decf; border-radius: .55rem;
+  background: #eaf0e5; color: var(--accent); text-align: start; font-size: .875rem; font-weight: 750;
+  transition: background-color .16s ease, border-color .16s ease;
+}
+.godhuli-discover-tonight > svg { stroke-width: 1.8; }
+.godhuli-discover-tonight > svg:last-child { color: #516d5c; }
+.godhuli-discover-tonight:hover { border-color: #b5c6b4; background: #e1eadc; }
+.godhuli-discover-tonight:active { background: #dce6d7; }
+@media (min-width: 600px) {
+  .godhuli-discover-intro { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .godhuli-discover-tonight { min-width: 10.75rem; }
+}
+.godhuli-discover .godhuli-view-tabs { gap: .3rem; }
+.godhuli-discover .godhuli-view-tabs button {
+  position: relative; flex: 1 1 0; padding-inline: .25rem; border-bottom: 0;
+  border-radius: .45rem .45rem 0 0; color: var(--muted);
+}
+.godhuli-discover .godhuli-view-tabs button:hover { background: #f0eadf; color: var(--ink); }
+.godhuli-discover .godhuli-view-tabs button[aria-pressed="true"] { background: #e9eee3; color: var(--accent); }
+.godhuli-discover .godhuli-view-tabs button[aria-pressed="true"]::after {
+  content: ""; position: absolute; inset: auto 0 0; margin-inline: auto; width: min(2rem, 70%); height: 2px;
+  border-radius: 2px 2px 0 0; background: var(--accent);
+}
 .godhuli-save-adda { flex: none; }
 .godhuli-save-adda[aria-pressed="true"] { background: #e5eddf; color: var(--accent); }
 .godhuli-join-help, .godhuli-fact-note { color: var(--muted); font-size: .83rem; line-height: 1.45; overflow-wrap: anywhere; }
@@ -501,6 +523,6 @@ html:has(.godhuli-dialog[open]) { overflow: hidden; }
   .godhuli-enter, .godhuli-dialog[open] { animation: none; }
   .godhuli-profile-avatar .godhuli-avatar { animation: none; }
   .godhuli-profile-avatar::after { content: none; }
-  .godhuli-app :is(.godhuli-button, .godhuli-field, .godhuli-avatar-option, .godhuli-view-tabs button) { transition: none; }
+  .godhuli-app :is(.godhuli-button, .godhuli-field, .godhuli-avatar-option, .godhuli-view-tabs button, .godhuli-discover-tonight) { transition: none; }
   .godhuli-button:active { transform: none; }
 }
