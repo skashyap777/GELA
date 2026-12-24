@@ -19,6 +19,7 @@ import type * as auth from "../auth.js";
 import type * as availability from "../availability.js";
 import type * as crons from "../crons.js";
 import type * as gameResults from "../gameResults.js";
+import type * as gathering from "../gathering.js";
 import type * as http from "../http.js";
 import type * as identity from "../identity.js";
 import type * as invites from "../invites.js";
@@ -48,6 +49,7 @@ declare const fullApi: ApiFromModules<{
   availability: typeof availability;
   crons: typeof crons;
   gameResults: typeof gameResults;
+  gathering: typeof gathering;
   http: typeof http;
   identity: typeof identity;
   invites: typeof invites;

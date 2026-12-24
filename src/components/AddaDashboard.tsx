@@ -5,11 +5,11 @@ import { Bookmark, CalendarDays, ChevronDown, Compass, Menu, MessageSquare, Moon
 import { api } from "../../convex/_generated/api";
 import { activities, addaViews, discoveryWindow, localities, type AddaView } from "../../shared/adda";
 import { button, field, message, primary, quiet } from "../lib/adda";
-import type { Member } from "../lib/adda";
+import type { AddaTab, Landing, Member } from "../lib/adda";
 import { NotificationBell } from "./NotificationBell";
 import { PostCard } from "./PostCard";
 import { AddaList } from "./AddaList";
-import { PostComposer } from "./PostComposer";
+import { PostComposer, saahPhotoStarter } from "./PostComposer";
 import type { Draft } from "./PostComposer";
 import { ProfileModal } from "./ProfileModal";
 import { Avatar } from "./AvatarSelector";
@@ -23,6 +23,7 @@ import { BackButton } from "./BackButton";
 
 type Section = "discover" | "mine" | "profile" | "feedback" | "admin" | "moderate" | "availability";
 type FeedTime = "soon" | "tonight" | "weekend" | "all";
+const sectionForLanding: Partial<Record<Landing, Section>> = { tonight: "availability", mine: "mine", profile: "profile", feedback: "feedback" };
 const discoveryKey = "godhuli:discover";
 const signupChoices = [["any", "Any"], ["open", "Open"], ["closed", "Closed"]] as const;
 const dateChoices = [["all", "Any time"], ["soon", "Soon"], ["tonight", "Tonight"], ["weekend", "Weekend"]] as const;
@@ -58,7 +59,7 @@ function MemberSettings({ user }: { user: Member }) {
   }
   return (
     <details className="godhuli-profile-settings">
-      <summary>Alerts & blocked hosts <ChevronDown size={16} aria-hidden="true" /></summary>
+      <summary>Alerts & blocked members <ChevronDown size={16} aria-hidden="true" /></summary>
       <div className="godhuli-section-stack pb-3">
       <p className="text-sm text-slate-300">Opt in to in-app alerts for one activity in one locality.</p>
       <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void change(false); }}>
@@ -76,7 +77,7 @@ function MemberSettings({ user }: { user: Member }) {
         </div>
       </form>
       {blocks.length > 0 && <div className="space-y-2">
-        <h3 className="font-semibold">Blocked hosts</h3>
+        <h3 className="font-semibold">Blocked members</h3>
         {blocks.map((person) => <p key={person.id} className="flex items-center gap-2">
           {person.name} <button className={button} onClick={() => void unblock({ id: person.id, blocked: false }).catch((error) => toast.error(message(error)))}>Unblock</button>
         </p>)}
@@ -86,11 +87,11 @@ function MemberSettings({ user }: { user: Member }) {
   );
 }
 
-export function AddaDashboard({ user, selected, pushLanding, openComments, onOpen, onSignIn, onSignOut }: {
-  user: Member | null; selected: string | null; pushLanding?: "tonight" | "notifications" | null; openComments?: boolean;
-  onOpen: (id: string | null, tab?: "comments") => void; onSignIn: () => void; onSignOut: () => void;
+export function AddaDashboard({ user, selected, landing, addaTab, onOpen, onSignIn, onSignOut }: {
+  user: Member | null; selected: string | null; landing: Landing | null; addaTab?: AddaTab;
+  onOpen: (id: string | null, tab?: AddaTab) => void; onSignIn: (landing?: Landing) => void; onSignOut: () => void;
 }) {
-  const [section, setSection] = useState<Section>(pushLanding === "tonight" ? "availability" : "discover");
+  const [section, setSection] = useState<Section>((landing && sectionForLanding[landing]) || "discover");
   const [filtersAtOpen] = useState(readDiscovery);
   const [time, setTime] = useState<FeedTime>(filtersAtOpen.time ?? "all");
   const [discoverView, setDiscoverView] = useState<AddaView>(filtersAtOpen.view ?? "upcoming");
@@ -99,13 +100,16 @@ export function AddaDashboard({ user, selected, pushLanding, openComments, onOpe
   const [activity, setActivity] = useState(filtersAtOpen.activity ?? "");
   const [mineTab, setMineTab] = useState<"plans" | "saved">("plans");
   const [now, setNow] = useState(Date.now);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(() => landing === "host" ? { mode: "new", locality, activity } : null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [coordinates, setCoordinates] = useState<GeolocationCoordinates>();
   useEffect(() => {
-    if (pushLanding === "tonight") { setDraft(null); setMenuOpen(false); setSection("availability"); }
-  }, [pushLanding]);
+    if (!landing) return;
+    const next = sectionForLanding[landing];
+    if (next) { setDraft(null); setMenuOpen(false); setSection(next); }
+    if (landing === "host") { setDraft({ mode: "new", locality: filtersAtOpen.locality, activity: filtersAtOpen.activity }); setSection("discover"); }
+  }, [landing, filtersAtOpen]);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(timer);
@@ -118,6 +122,8 @@ export function AddaDashboard({ user, selected, pushLanding, openComments, onOpe
   const browsing = !selected && section === "discover" && !draft;
   const range = discoverView === "upcoming" && time !== "all" ? discoveryWindow(now, time) : {};
   const feed = usePaginatedQuery(api.posts.browseLifecycle, browsing ? { ...range, ...filters, view: discoverView } : "skip", { initialNumItems: 16 });
+  const emptyDiscover = browsing && feed.status === "Exhausted" && feed.results.length === 0;
+  const nextPlan = useQuery(api.posts.nextOpen, emptyDiscover ? { now } : "skip");
   const detail = useQuery(api.posts.getPost, selected ? { id: selected, now } : "skip");
   const myFilters = user && section === "mine" && mineTab === "plans" && !selected && !draft ? { ...filters, view: mineView } : "skip";
   const hosted = usePaginatedQuery(api.posts.myHostedLifecycle, myFilters, { initialNumItems: 16 });
@@ -145,14 +151,14 @@ export function AddaDashboard({ user, selected, pushLanding, openComments, onOpe
     onOpen(null);
   }
 
-  function membersOnly(next: Section) {
+  function membersOnly(next: "availability" | "mine" | "profile" | "feedback") {
     setMenuOpen(false);
-    if (!user) onSignIn();
+    if (!user) onSignIn(next === "availability" ? "tonight" : next);
     else goTo(next);
   }
 
   function hostAdda() {
-    if (!user) { onSignIn(); return; }
+    if (!user) { onSignIn("host"); return; }
     setMenuOpen(false);
     setDraft({ mode: "new", locality, activity: activity || undefined });
   }
@@ -193,7 +199,7 @@ export function AddaDashboard({ user, selected, pushLanding, openComments, onOpe
     <button className="godhuli-nav-button" aria-current={current("profile")} onClick={() => membersOnly("profile")}><UserRound aria-hidden="true" />{user ? "Profile" : "Sign in"}</button>
   </>;
   const isShortlist = current("mine") && mineTab === "saved";
-  const back = draft ? <BackButton label={draft.mode === "edit" ? "Back to Adda" : "Close Adda composer"} onClick={() => setDraft(null)} />
+  const back = draft ? <BackButton label={draft.mode === "edit" ? "Back to Adda" : "Close Adda composer"} onClick={() => { setDraft(null); if (landing === "host") onOpen(null); }} />
     : selected ? <BackButton label="Back to Addas" onClick={() => onOpen(null)} />
       : isShortlist ? <BackButton label="Back to Addas" onClick={() => setMineTab("plans")} />
         : section !== "discover" && section !== "mine" ? <BackButton label="Back to Discover" onClick={() => goTo("discover")} /> : null;
@@ -214,7 +220,7 @@ export function AddaDashboard({ user, selected, pushLanding, openComments, onOpe
             {current("discover") && <button className="godhuli-tonight" aria-label="I’m free tonight" onClick={() => membersOnly("availability")}>
               <Moon size={15} aria-hidden="true" /><span>Tonight</span>
             </button>}
-            {user && <NotificationBell fromPush={pushLanding === "notifications"} onTonight={() => goTo("availability")}
+            {user && <NotificationBell fromPush={landing === "notifications"} onTonight={() => goTo("availability")}
               onOpen={(id, tab) => { setMenuOpen(false); setDraft(null); onOpen(id, tab); }} />}
             <button type="button" aria-label="Open options" aria-haspopup="dialog"
               className="godhuli-icon-button" onClick={() => setMenuOpen(true)}><Menu size={20} aria-hidden="true" /></button>
@@ -234,7 +240,7 @@ export function AddaDashboard({ user, selected, pushLanding, openComments, onOpe
       {draft && user ? <PostComposer key={draft.mode === "new" ? "new" : draft.mode + draft.adda._id} draft={draft} userId={user.userId}
         onSaved={(id) => { setDraft(null); onOpen(id); }} />
         : selected ? detail === undefined ? <p role="status">Loading Adda…</p> : detail
-          ? <PostCard key={detail._id + (openComments ? ":comments" : "")} post={detail} user={user} openComments={openComments}
+          ? <PostCard key={`${detail._id}:${addaTab ?? "details"}`} post={detail} user={user} initialTab={addaTab}
             distance={coordinates && localityDistance(coordinates, detail.location)} onSignIn={onSignIn} onOpen={onOpen}
             onEdit={(adda) => setDraft({ mode: "edit", adda })} onRepeat={(adda) => setDraft({ mode: "repeat", adda })} />
           : <p>This Adda is unavailable.</p>
@@ -278,10 +284,11 @@ export function AddaDashboard({ user, selected, pushLanding, openComments, onOpe
           <ProfileModal user={user} onDeleted={onSignOut} />
           <MemberSettings user={user} />
         </div> : section === "feedback" && user ? <FeedbackForm onClose={() => goTo("discover")} />
-          : section === "admin" && user?.isAdmin ? <AdminPanel user={user} now={now} onCreateAdda={() => setDraft({ mode: "new" })} onViewAdda={onOpen} />
+          : section === "admin" && user?.isAdmin ? <AdminPanel user={user} now={now} onCreateAdda={() => setDraft({ mode: "new" })}
+            onStartSeries={() => setDraft(saahPhotoStarter(Date.now()))} onViewAdda={onOpen} />
           : section === "moderate" && user?.isModerator ? <SuperAdminPanel now={now} />
           : section === "availability" && user ? <AvailabilityForm now={now}
-            onHost={(plan) => setDraft({ mode: "new", ...plan })} />
+            onOpen={onOpen} onHost={(plan) => { onOpen(null); setDraft({ mode: "new", ...plan }); }} />
           : <section className="godhuli-enter godhuli-discover" aria-labelledby="discover-title">
             <div className="godhuli-discover-controls">
               <div className="godhuli-discover-controls-inner">
@@ -294,12 +301,18 @@ export function AddaDashboard({ user, selected, pushLanding, openComments, onOpe
               </div>
             </div>
             {feed.status === "LoadingFirstPage" && <p role="status">Loading Addas…</p>}
-            {feed.status === "Exhausted" && !feed.results.length &&
+            {emptyDiscover && <>
               <div className="godhuli-discover-empty">
                 <p>{filterCount ? "No Addas match those filters." : discoverView === "ongoing" ? "It’s quiet right now." : discoverView === "past" ? "No Addas have wrapped up yet." : "Nothing on the adda calendar yet."}</p>
-                {filterCount > 0 ? <button className={quiet} onClick={resetFilters}>Clear filters</button>
-                  : discoverView === "upcoming" && <button className={quiet} onClick={hostAdda}>Host an Adda</button>}
-              </div>}
+                <div className="godhuli-actions">
+                  <button className={quiet} onClick={() => membersOnly("availability")}><Moon size={16} aria-hidden="true" />I’m free tonight</button>
+                  {filterCount > 0 && <button className={quiet} onClick={resetFilters}>Clear filters</button>}
+                </div>
+              </div>
+              {nextPlan && <section className="godhuli-next-plan" aria-label="Next available Adda">
+                <h2>Next available Adda</h2><AddaList posts={[nextPlan]} coordinates={coordinates} onOpen={onOpen} grouped />
+              </section>}
+            </>}
             <AddaList posts={feed.results} coordinates={coordinates} onOpen={onOpen} />
             {feed.status === "CanLoadMore" && <button className={button} onClick={() => feed.loadMore(16)}>Load more</button>}
             {feed.status === "LoadingMore" && <p role="status">Loading more…</p>}

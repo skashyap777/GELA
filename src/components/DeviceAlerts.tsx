@@ -22,6 +22,7 @@ export function DeviceAlerts() {
   const settings = useQuery(api.pushSubscriptions.settings, supported ? { endpoint: subscription?.endpoint } : "skip");
   const enable = useMutation(api.pushSubscriptions.enable);
   const disable = useMutation(api.pushSubscriptions.disable);
+  const setPreferences = useMutation(api.pushSubscriptions.setPreferences);
 
   useEffect(() => {
     if (!supported) return;
@@ -69,7 +70,8 @@ export function DeviceAlerts() {
     } finally { setBusy(false); }
   }
 
-  return <section className="godhuli-device-alerts" aria-label="Device alerts">
+  return <section aria-label="Device alerts">
+    <div className="godhuli-device-alerts">
     <BellRing size={18} aria-hidden="true" />
     <div>
       <p>Device alerts</p>
@@ -83,5 +85,17 @@ export function DeviceAlerts() {
     {supported && (permission !== "denied" || settings?.enabled) &&
       <button type="button" className={quiet} disabled={busy || !registration || !settings || (!settings.publicKey && !settings.enabled)}
         onClick={() => void toggle()}>{busy ? "Working…" : settings?.enabled ? "Turn off" : "Turn on"}</button>}
+    </div>
+    {settings?.enabled && <fieldset className="godhuli-push-types">
+      <legend>Send to my devices</legend>
+      {([["updates", "Join decisions and Adda updates"], ["comments", "Comments"], ["tonight", "Tonight plans"]] as const).map(([key, label]) =>
+        <label key={key}><input type="checkbox" checked={settings.preferences[key]} disabled={busy} onChange={async (event) => {
+          setBusy(true);
+          setError("");
+          try { await setPreferences({ ...settings.preferences, [key]: event.target.checked }); }
+          catch (failure) { setError(message(failure)); }
+          finally { setBusy(false); }
+        }} />{label}</label>)}
+    </fieldset>}
   </section>;
 }

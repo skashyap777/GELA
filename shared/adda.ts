@@ -16,6 +16,11 @@ export type AddaView = (typeof addaViews)[number][0];
 export const availabilitySlots = [
   { label: "5–7 pm", hour: 17 }, { label: "7–9 pm", hour: 19 }, { label: "9–11 pm", hour: 21 },
 ] as const;
+export const flexibleSlot = "flexible";
+export const maxWeeklyOccurrences = 4;
+export function matchesTonightSlot(pick: string, slot: string) {
+  return pick === flexibleSlot || pick === slot;
+}
 const istOffset = 5.5 * hour;
 
 export function localDay(timestamp: number) {

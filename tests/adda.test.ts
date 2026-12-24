@@ -303,13 +303,13 @@ describe("Adda lifecycle and access", () => {
     const filters = { now, locality: signal.locality, activity: signal.activity };
     expect(await t.query(api.availability.tonight, filters)).toEqual({ mine: null, interest: [] });
     expect(await members[1].client.query(api.availability.tonight, filters)).toEqual({
-      mine: signal, interest: [{ ...signal, count: 3 }],
+      mine: signal, interest: [{ ...signal, count: 3, postId: null }],
     });
     await members[0].client.mutation(api.availability.clear, {});
     expect(await members[1].client.query(api.availability.tonight, filters)).toEqual({ mine: signal, interest: [] });
   });
 
-  test("Tonight alerts opt-in members once per active time-window match", async () => {
+  test("Tonight includes flexible picks and alerts opted-in members when their match is published", async () => {
     const { member } = await setup();
     const [first, second, third, later] = await Promise.all(
       ["first", "second", "third", "later"].map((name) => member(name)),
@@ -317,33 +317,71 @@ describe("Adda lifecycle and access", () => {
     const pick = { locality: details.location, activity: details.activity, slot: "5–7 pm" };
     const optedIn = { ...pick, matchAlert: true };
     const notices = async (who: typeof first) =>
-      (await who.client.query(api.notifications.list, {})).filter((notice) => notice.type === "tonight_match");
+      (await who.client.query(api.notifications.list, {})).filter((notice) => notice.type === "tonight_plan");
 
-    await first.client.mutation(api.availability.set, optedIn);
+    await first.client.mutation(api.availability.set, { ...optedIn, slot: "flexible" });
     await second.client.mutation(api.availability.set, { ...pick, matchAlert: false });
     await later.client.mutation(api.availability.set, { ...optedIn, slot: "7–9 pm" });
     expect(await notices(first)).toHaveLength(0);
     expect((await first.client.query(api.availability.tonight, { now })).interest).toEqual([]);
 
     await third.client.mutation(api.availability.set, optedIn);
-    expect(await notices(first)).toHaveLength(1);
-    expect(await notices(third)).toHaveLength(1);
+    expect(await notices(first)).toHaveLength(0);
+    expect(await first.client.query(api.availability.tonight, { now })).toEqual({
+      mine: { ...optedIn, slot: "flexible" }, interest: [{ ...pick, count: 3, postId: null }],
+    });
+    const matched = { ...details, scheduledTime: now + hour / 4, endsAt: now + hour, tonightSlot: pick.slot };
+    const id = await third.client.mutation(api.posts.createPost, matched);
+    await expect(second.client.mutation(api.posts.createPost, matched)).rejects.toThrow("already an Adda");
+    await expect(first.client.mutation(api.posts.edit, { ...details, id, scheduledTime: now + hour / 2 })).rejects.toThrow("Only the host");
+    expect((await first.client.query(api.availability.tonight, { now })).interest).toEqual([{ ...pick, count: 3, postId: id }]);
+    expect(await notices(first)).toMatchObject([{ type: "tonight_plan", relatedPostId: id }]);
+    expect(await notices(third)).toHaveLength(0);
     expect(await notices(second)).toHaveLength(0);
     expect(await notices(later)).toHaveLength(0);
-    expect(await first.client.query(api.availability.tonight, { now })).toEqual({
-      mine: optedIn, interest: [{ ...pick, count: 3 }],
-    });
-
-    await third.client.mutation(api.availability.clear, {});
-    expect((await first.client.query(api.availability.tonight, { now })).interest).toEqual([]);
-    await third.client.mutation(api.availability.set, optedIn);
-    await first.client.mutation(api.availability.set, optedIn);
-    expect(await notices(first)).toHaveLength(1);
-    expect(await notices(third)).toHaveLength(1);
 
     vi.setSystemTime(now + 2 * hour);
     expect((await first.client.query(api.availability.tonight, { now: now + 2 * hour })).interest).toEqual([]);
     await expect(first.client.mutation(api.availability.set, optedIn)).rejects.toThrow("still open");
+  });
+
+  test("weekly dates preserve their series and share previews only expose safe facts", async () => {
+    const { t, member } = await setup();
+    const host = await member("host");
+    const title = "Saah & Street Photos";
+    const id = await host.client.mutation(api.posts.createPost, { ...details, title, weeklyOccurrences: 3 });
+    const rows = await t.run((ctx) => ctx.db.query("posts").withIndex("by_start").collect());
+    expect(rows.map((post) => post.scheduledTime)).toEqual([start, start + 7 * 24 * hour, start + 14 * 24 * hour]);
+    expect(rows.map((post) => post.seriesId)).toEqual([undefined, id, id]);
+    expect(await t.query(api.posts.sharePreview, { id })).toEqual({ title, location: details.location,
+      activity: details.activity, scheduledTime: start, cost: 0, status: "open" });
+    await expect(host.client.mutation(api.posts.edit, { ...details, id, title: details.meetingSpot })).rejects.toThrow("private meeting spot");
+    await t.run((ctx) => ctx.db.patch(id, { status: "removed" }));
+    expect(await t.query(api.posts.sharePreview, { id })).toBeNull();
+    expect((await t.query(api.posts.nextOpen, { now }))?._id).toBe(rows[1]._id);
+  });
+
+  test("guests can vote before an Adda and confirmed attendees can answer a private recap", async () => {
+    const { member } = await setup();
+    const host = await member("host");
+    const guest = await member("guest");
+    const other = await member("other");
+    const id = await host.client.mutation(api.posts.createPost, { ...details, pollOptions: ["Chai first", "Walk first"] });
+    await guest.client.mutation(api.joinRequests.requestToJoin, { id });
+    const [request] = await host.client.query(api.joinRequests.getPendingRequests, { postId: id });
+    await host.client.mutation(api.joinRequests.respondToJoinRequest, { requestId: request.id, response: "approved" });
+    expect(await other.client.query(api.gathering.poll, { postId: id })).toBeNull();
+    await expect(other.client.mutation(api.gathering.vote, { postId: id, choice: 0 })).rejects.toThrow("Approved guests");
+    await guest.client.mutation(api.gathering.vote, { postId: id, choice: 1 });
+    expect(await host.client.query(api.gathering.poll, { postId: id })).toMatchObject({ options: [{ votes: 0 }, { votes: 1 }] });
+    await expect(host.client.mutation(api.posts.edit, { ...details, id, pollOptions: ["Momos", "Carrom"] })).rejects.toThrow("once voting has started");
+    vi.setSystemTime(details.endsAt + 1);
+    expect(await guest.client.query(api.gathering.recap, { postId: id })).toBeNull();
+    await guest.client.mutation(api.joinRequests.confirmAttendance, { id });
+    await guest.client.mutation(api.gathering.answerRecap, { postId: id, wouldReturn: true });
+    expect(await guest.client.query(api.gathering.recap, { postId: id })).toMatchObject({ choice: true, responses: null });
+    expect(await host.client.query(api.gathering.recap, { postId: id })).toMatchObject({ choice: null, responses: null });
+    expect(await other.client.query(api.gathering.recap, { postId: id })).toBeNull();
   });
 
   test("password accounts receive local alerts and keep their shortlist private", async () => {

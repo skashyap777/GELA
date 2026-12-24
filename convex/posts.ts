@@ -4,10 +4,11 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { day, hour } from "../shared/adda";
-import { canRepeatAdda, endOf, guestsOf, matchesAddaView, planFields, planStatus, presentPlan, signupsOpen, validateEndTime, validatePlan, visibleHost } from "./addaDetails";
+import { day, hour, maxWeeklyOccurrences } from "../shared/adda";
+import { canRepeatAdda, endOf, guestsOf, matchesAddaView, planFields, planStatus, presentPlan, requestFor, signupsOpen, validateEndTime, validatePlan, visibleHost } from "./addaDetails";
 import { blockedBetween, displayNameFor, isAdmin, isModerator, needsProfileSetup, publicProfile, requireAdmin, requireModerator, requireViewer, viewer } from "./identity";
 import { notify, planChanged, planEnded, planExtended, scheduleReminder } from "./notifications";
+import { notifyTonightPlan, prepareTonightPlan } from "./availability";
 
 async function hostedPlan(ctx: MutationCtx, id: Id<"posts">) {
   const host = await requireViewer(ctx);
@@ -16,27 +17,44 @@ async function hostedPlan(ctx: MutationCtx, id: Id<"posts">) {
   return post;
 }
 
-export const createPost = mutation({ args: { ...planFields, repeatOf: v.optional(v.id("posts")) }, handler: async (ctx, { repeatOf, ...input }) => {
+export const createPost = mutation({
+  args: { ...planFields, repeatOf: v.optional(v.id("posts")), weeklyOccurrences: v.optional(v.number()), tonightSlot: v.optional(v.string()) },
+  handler: async (ctx, { repeatOf, weeklyOccurrences = 1, tonightSlot, ...input }) => {
   const host = await requireViewer(ctx);
   if (isAdmin(host)) await requireAdmin(ctx);
   const now = Date.now();
+  if (!Number.isInteger(weeklyOccurrences) || weeklyOccurrences < 1 || weeklyOccurrences > maxWeeklyOccurrences ||
+      (tonightSlot && (weeklyOccurrences !== 1 || repeatOf))) throw new ConvexError("Choose one to four weekly dates. Tonight matches use one new date.");
   const recent = await ctx.db.query("posts").withIndex("by_author", (q) =>
     q.eq("authorId", host._id).gte("_creationTime", now - hour)).take(5);
-  if (recent.length >= 5) throw new ConvexError("You can publish up to five Addas per hour.");
+  if (recent.length + weeklyOccurrences > 5) throw new ConvexError("You can publish up to five Addas per hour.");
   const plan = validatePlan(input, now);
+  const week = 7 * day;
+  if (weeklyOccurrences > 1 && plan.endsAt > plan.scheduledTime + week) throw new ConvexError("Weekly Addas cannot overlap.");
+  validateEndTime(plan.endsAt + (weeklyOccurrences - 1) * week, plan.scheduledTime, now);
   const original = repeatOf ? await ctx.db.get(repeatOf) : null;
   if (repeatOf && (!original || !await visibleHost(ctx, original, host) || !canRepeatAdda(original, host, now))) {
     throw new ConvexError("The host, an admin, or an approved member of a completed Adda can host the next round.");
   }
-  const seriesId = original ? original.seriesId ?? original._id : undefined;
-  const id = await ctx.db.insert("posts", { ...plan, authorId: host._id, timestamp: now, status: "open",
-    seriesId,
-    ...(isAdmin(host) ? { teamPost: true } : {}),
-    participants: [host._id], commentCount: 0, joinRequestsCount: 0, attendanceCount: 0 });
-  if (isAdmin(host)) await ctx.db.insert("adminEvents", { adminId: host._id, action: "publish_adda", target: id });
-  await scheduleReminder(ctx, id, plan.scheduledTime);
-  await scheduleCompletion(ctx, id, plan.endsAt);
-  await ctx.scheduler.runAfter(0, internal.notifications.sendLocalAlerts, { postId: id, paginationOpts: { numItems: 20, cursor: null } });
+  const matched = tonightSlot ? await prepareTonightPlan(ctx, host, plan, tonightSlot, now) : undefined;
+  const seriesId = original?.seriesId ?? original?._id;
+  async function publish(scheduledTime: number, endsAt: number, series: Id<"posts"> | undefined) {
+    const id = await ctx.db.insert("posts", { ...plan, scheduledTime, endsAt, authorId: host._id, timestamp: now,
+      status: "open", seriesId: series, tonightMatchKey: matched?.key, teamPost: isAdmin(host) || undefined,
+      participants: [host._id], commentCount: 0, joinRequestsCount: 0, attendanceCount: 0 });
+    if (isAdmin(host)) await ctx.db.insert("adminEvents", { adminId: host._id, action: "publish_adda", target: id });
+    await scheduleReminder(ctx, id, scheduledTime);
+    await scheduleCompletion(ctx, id, endsAt);
+    return id;
+  }
+  const id = await publish(plan.scheduledTime, plan.endsAt, seriesId);
+  for (let occurrence = 1; occurrence < weeklyOccurrences; occurrence++) {
+    await publish(plan.scheduledTime + occurrence * week, plan.endsAt + occurrence * week, seriesId ?? id);
+  }
+  const excludeUserIds = matched ? await notifyTonightPlan(ctx, matched, id, host._id, now) : undefined;
+  await ctx.scheduler.runAfter(0, internal.notifications.sendLocalAlerts, {
+    postId: id, paginationOpts: { numItems: 20, cursor: null }, excludeUserIds,
+  });
   if (seriesId) await ctx.scheduler.runAfter(0, internal.notifications.sendRepeatAlerts, { postId: id, paginationOpts: { numItems: 20, cursor: null } });
   return id;
 }});
@@ -47,7 +65,15 @@ export const edit = mutation({ args: { id: v.id("posts"), ...planFields }, handl
   if (planStatus(post, now) !== "open") throw new ConvexError("You can edit an upcoming or in-progress Adda.");
   const fixedSchedule = post.scheduledTime !== undefined && post.scheduledTime <= now
     ? { scheduledTime: post.scheduledTime, endsAt: endOf(post) } : undefined;
-  const plan = validatePlan(input, now, fixedSchedule);
+  const plan = validatePlan({ ...input, title: input.title ?? post.title, pollOptions: input.pollOptions ?? post.pollOptions }, now, fixedSchedule);
+  if (post.tonightMatchKey && (post.location !== plan.location || post.activity !== plan.activity ||
+      post.scheduledTime !== plan.scheduledTime || post.endsAt !== plan.endsAt)) {
+    throw new ConvexError("This Tonight match has a fixed activity, area, and schedule. You can extend it once it starts.");
+  }
+  if (JSON.stringify(post.pollOptions) !== JSON.stringify(plan.pollOptions)) {
+    const requests = await Promise.all([...guestsOf(post)].map((id) => requestFor(ctx, post._id, id)));
+    if (requests.some((request) => request?.pollVote !== undefined)) throw new ConvexError("Keep the poll choices once voting has started.");
+  }
   if (plan.maxParticipants < guestsOf(post).size) throw new ConvexError("Capacity cannot be lower than the current guest count.");
   await ctx.db.patch(id, { ...plan, expiresAt: undefined });
   if (post.scheduledTime !== plan.scheduledTime) await scheduleReminder(ctx, id, plan.scheduledTime);
@@ -113,6 +139,26 @@ export const getPost = query({ args: { id: v.string(), now: v.number() }, handle
   const postId = ctx.db.normalizeId("posts", id);
   const post = postId ? await ctx.db.get(postId) : null;
   return post ? await presentPlan(ctx, post, await viewer(ctx), Date.now()) : null;
+}});
+
+export const sharePreview = query({ args: { id: v.string() }, handler: async (ctx, { id }) => {
+  const postId = ctx.db.normalizeId("posts", id);
+  const post = postId ? await ctx.db.get(postId) : null;
+  if (!post || !await visibleHost(ctx, post, null)) return null;
+  return { title: post.title ?? null, location: post.location ?? "Guwahati", activity: post.activity ?? "Adda",
+    scheduledTime: post.scheduledTime ?? null, cost: post.cost ?? null, status: planStatus(post, Date.now()) };
+}});
+
+export const nextOpen = query({ args: { now: v.number() }, handler: async (ctx) => {
+  const now = Date.now();
+  const user = await viewer(ctx);
+  const rows = await ctx.db.query("posts").withIndex("by_start", (q) => q.gt("scheduledTime", now)).take(35);
+  for (const post of rows) {
+    if (!signupsOpen(post, now)) continue;
+    const plan = await presentPlan(ctx, post, user, now);
+    if (plan) return plan;
+  }
+  return null;
 }});
 
 async function attendeeRoster(ctx: QueryCtx, postId: Id<"posts">) {
@@ -327,7 +373,9 @@ export const addComment = mutation({ args: { postId: v.id("posts"), content: v.s
   if (recent.length >= 5) throw new ConvexError("Wait a minute before posting another comment.");
   await ctx.db.insert("comments", { postId, authorId: user._id, content: body, timestamp: Date.now() });
   await ctx.db.patch(postId, { commentCount: (post.commentCount ?? 0) + 1 });
-  for (const recipient of guestsOf(post)) {
+  const guests = guestsOf(post);
+  const recipients = guests.has(user._id) ? guests : [post.authorId];
+  for (const recipient of recipients) {
     if (recipient === user._id || await blockedBetween(ctx, user._id, recipient)) continue;
     const member = await ctx.db.get(recipient);
     if (member && member.passwordAccount && !member.suspended && !member.deleting && !needsProfileSetup(member)) {

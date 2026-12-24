@@ -3,6 +3,22 @@
 @tailwind components;
 @tailwind utilities;
 
+.godhuli-next-plan { margin-block: 1.35rem; }
+.godhuli-next-plan > h2 { margin-block-end: .5rem; font-size: 1.2rem; }
+.godhuli-gathering-card {
+  display: grid;
+  gap: .55rem;
+  padding: .95rem 0;
+  margin-block-start: .75rem;
+  border-block-start: 1px solid var(--edge);
+}
+.godhuli-gathering-card > h2 { display: flex; align-items: center; gap: .45rem; font-size: 1.2rem; }
+.godhuli-gathering-card button[aria-pressed="true"] { background: #e5eddf; color: var(--accent); }
+.godhuli-series-dates { padding-inline-start: 1.25rem; list-style: disc; }
+.godhuli-push-types { margin-block: .45rem .9rem; padding: .4rem 0 .55rem; border-block-end: 1px solid var(--edge); }
+.godhuli-push-types > legend { color: var(--muted); font-size: .8rem; }
+.godhuli-push-types > label { display: flex; align-items: center; min-height: 2.25rem; gap: .45rem; font-size: .875rem; }
+
 :root {
   --color-light: #ffffff;
   --color-dark: #171717;

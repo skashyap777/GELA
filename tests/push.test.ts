@@ -45,7 +45,8 @@ test("device enrollment protects other accounts and publishes only the VAPID pub
   await expect(owner.client.mutation(api.pushSubscriptions.enable, { ...browser, endpoint: "https://example.com/push" }))
     .rejects.toThrow("unsupported");
   await owner.client.mutation(api.pushSubscriptions.enable, browser);
-  expect(await owner.client.query(api.pushSubscriptions.settings, args)).toEqual({ publicKey: vapid.publicKey, enabled: true });
+  expect(await owner.client.query(api.pushSubscriptions.settings, args)).toEqual({ publicKey: vapid.publicKey, enabled: true,
+    preferences: { updates: true, comments: false, tonight: true } });
   expect((await other.client.query(api.pushSubscriptions.settings, args)).enabled).toBe(false);
   await expect(other.client.mutation(api.pushSubscriptions.enable, { ...browser, auth: "H".repeat(22) }))
     .rejects.toThrow("subscribe again");
@@ -74,9 +75,13 @@ test("eligible members receive a private comment alert, and signed-out devices a
 
   await host.client.mutation(api.pushSubscriptions.enable, browser);
   const targets = () => t.query(internal.pushSubscriptions.targets, { notificationId: notice._id });
+  expect(await targets()).toBeNull();
+  await host.client.mutation(api.pushSubscriptions.setPreferences, { updates: true, comments: true, tonight: true });
   expect(await targets()).toMatchObject({
     body: "New comment on an Adda", destination: `?adda=${encodeURIComponent(postId)}&tab=comments`, devices: [browser],
   });
   await t.run((ctx) => ctx.db.delete(host.session));
   expect((await targets())?.devices).toEqual([]);
+  await visitor.client.mutation(api.posts.addComment, { postId, content: "Can I bring a friend?" });
+  expect(await guest.client.query(api.notifications.list, {})).toEqual([]);
 });

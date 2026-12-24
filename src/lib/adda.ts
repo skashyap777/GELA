@@ -5,6 +5,9 @@ import { day, localDay } from "../../shared/adda";
 
 export type Adda = NonNullable<FunctionReturnType<typeof api.posts.getPost>>;
 export type Member = NonNullable<FunctionReturnType<typeof api.auth.loggedInUser>>;
+export type Landing = "tonight" | "notifications" | "host" | "mine" | "profile" | "feedback";
+export const landings: Landing[] = ["tonight", "notifications", "host", "mine", "profile", "feedback"];
+export type AddaTab = "people" | "games" | "comments";
 export const button = "godhuli-button";
 export const primary = "godhuli-button godhuli-primary";
 export const quiet = "godhuli-button godhuli-quiet";
@@ -19,6 +22,17 @@ export function addaUrl(id: string) {
   const url = new URL(import.meta.env.BASE_URL, window.location.origin);
   url.searchParams.set("adda", id);
   return url;
+}
+
+export function addaShareUrl(id: string) {
+  if (window.location.hostname !== "godhuli67.vercel.app") return addaUrl(id);
+  const url = new URL("/api/adda", window.location.origin);
+  url.searchParams.set("id", id);
+  return url;
+}
+
+export function addaTitle(post: Pick<Adda, "title" | "activity" | "location">) {
+  return post.title ?? `${post.activity} in ${post.location}`;
 }
 
 export function formatTime(value: number | null) {
@@ -71,7 +85,7 @@ export function downloadAddaCalendar(post: Adda) {
   const contents = [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Godhuli//Addas//EN", "BEGIN:VEVENT",
     `UID:${post._id}@gela`, `DTSTAMP:${date(Date.now())}`, `DTSTART:${date(post.scheduledTime)}`, `DTEND:${date(post.endsAt)}`,
-    `SUMMARY:${clean(`${post.activity} in ${post.location}`)}`, `LOCATION:${clean(post.meetingSpot ?? post.location)}`,
+    `SUMMARY:${clean(addaTitle(post))}`, `LOCATION:${clean(post.meetingSpot ?? post.location)}`,
     `URL:${addaUrl(post._id).href}`, "END:VEVENT", "END:VCALENDAR", "",
   ].join("\r\n");
   const link = document.createElement("a");

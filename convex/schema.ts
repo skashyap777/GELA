@@ -25,6 +25,7 @@ const applicationTables = {
     alertLocality: v.optional(v.string()),
     alertActivity: v.optional(v.string()),
     firstAttendanceAt: v.optional(v.number()),
+    pushPreferences: v.optional(v.object({ updates: v.boolean(), comments: v.boolean(), tonight: v.boolean() })),
     displayName: v.string(),
     avatar: v.optional(v.string()), // Avatar identifier
     lastActive: v.number(),
@@ -44,6 +45,9 @@ const applicationTables = {
   
   posts: defineTable({
     authorId: v.id("users"),
+    title: v.optional(v.string()),
+    pollOptions: v.optional(v.array(v.string())),
+    tonightMatchKey: v.optional(v.string()),
     content: v.string(),
     location: v.optional(v.string()),
     timestamp: v.number(),
@@ -75,6 +79,7 @@ const applicationTables = {
   })
     .index("by_timestamp", ["timestamp"])
     .index("by_author", ["authorId"])
+    .index("by_tonight_match", ["tonightMatchKey"])
     .index("by_location", ["location"])
     .index("by_expires", ["expiresAt"])
     .index("by_participants_count", ["participants"])
@@ -108,6 +113,8 @@ const applicationTables = {
     userId: v.id("users"),
     status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected"), v.literal("waitlisted"), v.literal("withdrawn"), v.literal("left")),
     attended: v.optional(v.boolean()),
+    pollVote: v.optional(v.number()),
+    wouldReturn: v.optional(v.boolean()),
     approvedAt: v.optional(v.number()),
     timestamp: v.number(),
     respondedAt: v.optional(v.number()),
@@ -132,6 +139,7 @@ const applicationTables = {
       v.literal("plan_reminder"),
       v.literal("seat_available"),
       v.literal("tonight_match"),
+      v.literal("tonight_plan"),
       v.literal("new_comment"),
     ),
     title: v.string(),

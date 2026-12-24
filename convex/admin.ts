@@ -60,7 +60,7 @@ function memberSummary(user: Doc<"users">) {
 }
 
 function addaSummary(post: Doc<"posts">) {
-  return { id: post._id, authorId: post.authorId, content: post.content, activity: post.activity,
+  return { id: post._id, authorId: post.authorId, title: post.title, content: post.content, activity: post.activity,
     location: post.location, scheduledTime: post.scheduledTime, status: planStatus(post, Date.now()), deleting: Boolean(post.deleting),
     canRestore: !post.deleting && post.status === "removed" && post.previousStatus !== undefined };
 }

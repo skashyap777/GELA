@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
-import { Bookmark, CalendarClock, Copy, Ellipsis, HeartHandshake, MapPin, MessageCircle, Settings2, Share2, Ticket, Users } from "lucide-react";
+import { Bookmark, CalendarClock, CalendarPlus, Copy, Ellipsis, HeartHandshake, MapPin, MessageCircle, Navigation, Settings2, Share2, Ticket, Users } from "lucide-react";
 import { api } from "../../convex/_generated/api";
-import { addaRequestLabel, addaUrl, button, downloadAddaCalendar, field, formatAddaSchedule, formatTime, message, primary, quiet, wrappedUpLabel } from "../lib/adda";
-import type { Adda, Member } from "../lib/adda";
+import { addaRequestLabel, addaShareUrl, addaTitle, button, downloadAddaCalendar, field, formatAddaSchedule, formatTime, message, primary, quiet, wrappedUpLabel } from "../lib/adda";
+import type { Adda, AddaTab, Member } from "../lib/adda";
 import type { Id } from "../../convex/_generated/dataModel";
 import { Avatar } from "./AvatarSelector";
 import { JoinRequestsModal } from "./JoinRequestsModal";
@@ -13,15 +13,14 @@ import { addaPhoto, journalPhotoUrl } from "../lib/addaPhotos";
 import { GodhuliDialog } from "./GodhuliDialog";
 import { GameScorebook } from "./GameScorebook";
 import { day, localInput } from "../../shared/adda";
+import { AddaPoll, AddaRecap } from "./GatheringExtras";
 
-export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, distance, openComments }: {
-  post: Adda; user: Member | null; distance?: number; openComments?: boolean;
-  onSignIn: () => void; onOpen: (id: string) => void; onEdit: (post: Adda) => void; onRepeat: (post: Adda) => void;
+export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, distance, initialTab }: {
+  post: Adda; user: Member | null; distance?: number; initialTab?: AddaTab;
+  onSignIn: () => void; onOpen: (id: string, tab?: AddaTab) => void; onEdit: (post: Adda) => void; onRepeat: (post: Adda) => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const [detailTab, setDetailTab] = useState<"overview" | "people" | "games" | "comments">(
-    openComments ? "comments" : post.isHost && post.status === "completed" ? "games" : "overview",
-  );
+  const [detailTab, setDetailTab] = useState<"overview" | AddaTab>(initialTab ?? "overview");
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [comment, setComment] = useState("");
   const [reporting, setReporting] = useState<
@@ -29,7 +28,7 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
   >(null);
   const [sharing, setSharing] = useState(false);
   const [shareError, setShareError] = useState("");
-  const [confirm, setConfirm] = useState<"cancel" | "block" | null>(null);
+  const [confirm, setConfirm] = useState<"cancel" | { id: Id<"users">; name: string } | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [extension, setExtension] = useState<string | null>(null);
   const [extensionError, setExtensionError] = useState("");
@@ -59,8 +58,9 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
   const going = post.requestStatus === "approved";
   const attendees = useQuery(api.posts.getAttendees,
     user && detailTab === "people" && post.status !== "cancelled" ? { postId: post._id } : "skip");
-  const url = addaUrl(post._id);
-  const shareText = `${post.activity} in ${post.location}`;
+  const url = addaShareUrl(post._id);
+  const shareText = addaTitle(post);
+  const directions = post.meetingSpot ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(post.meetingSpot + ", Guwahati")}` : null;
   const whatsapp = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${url.href}`)}`;
   const photo = addaPhoto(post);
   const price = post.cost === null ? "Ask the host" : post.cost === 0 ? "Free" : `₹${post.cost}`;
@@ -93,6 +93,11 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
     if (!user) { onOpen(post._id); onSignIn(); } else action();
   }
 
+  function signInAndReturn(tab: AddaTab) {
+    onOpen(post._id, tab);
+    onSignIn();
+  }
+
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(url.href);
@@ -106,7 +111,8 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
       <div className="godhuli-card-intro">
         <img className="godhuli-card-photo" src={journalPhotoUrl(photo)} alt="" decoding="async" />
         <div className="min-w-0">
-          <h1 className="godhuli-detail-title">{post.activity} in {post.location}</h1>
+          <h1 className="godhuli-detail-title">{shareText}</h1>
+          {post.title && <p className="godhuli-muted text-sm">{post.activity} · {post.location}</p>}
           <p className="godhuli-adda-state">
             {lifecycle && <span>{lifecycle}</span>}
             {participation && <span>{participation}</span>}
@@ -144,8 +150,12 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
           }))}>{post.spotsLeft === 0 ? "Join waitlist" : "Request to join"}</button>}
         {post.canConfirmAttendance && !post.attended && <button className={primary} disabled={busy}
           onClick={() => void run(() => attend({ id: post._id }), "You’re marked as attended.")}>I was there</button>}
-        {post.canRepeat && !isOpen && (!post.canConfirmAttendance || post.attended) &&
+        {post.canRepeat && post.status === "cancelled" &&
           <button className={primary} onClick={() => onRepeat(post)}>Host another Adda</button>}
+        {isOpen && (going || post.isHost) && directions && <a className={quiet} href={directions} target="_blank" rel="noopener noreferrer">
+          <Navigation size={16} aria-hidden="true" />Directions</a>}
+        {isOpen && (going || post.isHost) && post.scheduledTime !== null && <button className={quiet} type="button" onClick={() => downloadAddaCalendar(post)}>
+          <CalendarPlus size={16} aria-hidden="true" />Add to calendar</button>}
       </div>
       <div className="godhuli-view-tabs godhuli-detail-tabs" role="group" aria-label="Adda sections">
         {tabs.map(([value, label]) => <button key={value} aria-pressed={detailTab === value} onClick={() => setDetailTab(value)}>
@@ -157,9 +167,9 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
       <dl className="godhuli-adda-facts">
         <div className="godhuli-adda-fact"><dt><CalendarClock size={16} aria-hidden="true" />{post.status === "cancelled" ? "Planned for" : "When"}</dt>
           <dd>{formatAddaSchedule(post)}</dd></div>
-        <div className="godhuli-adda-fact"><dt><MapPin size={16} aria-hidden="true" />Where</dt><dd>{post.meetingSpot
+        <div className="godhuli-adda-fact"><dt><MapPin size={16} aria-hidden="true" />Where</dt><dd>{directions
           ? <a className="underline underline-offset-2" target="_blank" rel="noopener noreferrer"
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(post.meetingSpot + ", Guwahati")}`}>{post.meetingSpot}</a>
+              href={directions}>{post.meetingSpot}</a>
           : post.privateSpot ? "Exact spot shared with approved guests" : post.location}</dd></div>
         <div className="godhuli-adda-fact godhuli-adda-fact-split"><dt><Ticket size={16} aria-hidden="true" />Per person</dt><dd>{price}</dd></div>
         <div className="godhuli-adda-fact godhuli-adda-fact-split"><dt><Users size={16} aria-hidden="true" />Joining</dt><dd>{post.signupsOpen ? spots : "Closed"}</dd></div>
@@ -169,11 +179,14 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
         {welcome} {isOpen ? "are welcome." : "were welcome."}
       </p>}
       {post.attended && <p className="godhuli-muted text-sm">You were there.</p>}
+      {isOpen && post.pollOptions && user && <AddaPoll postId={post._id} />}
+      {post.status === "completed" && user && (post.isHost || post.attended) &&
+        <AddaRecap postId={post._id} onGames={() => setDetailTab("games")} onRepeat={() => onRepeat(post)} />}
       </>}
       {detailTab === "people" && post.status !== "cancelled" && <section className="space-y-2" aria-labelledby="adda-attendees">
         {post.isHost && isOpen && <JoinRequestsModal postId={post._id} full={post.spotsLeft === 0} signupsOpen={post.signupsOpen} />}
         <h2 id="adda-attendees" className="font-semibold">{isOpen ? "Who’s going" : "Host and guests"}</h2>
-        {!user ? <button className={quiet} onClick={onSignIn}>{isOpen ? "Sign in to see who’s going" : "Sign in to see the guest list"}</button>
+        {!user ? <button className={quiet} onClick={() => signInAndReturn("people")}>{isOpen ? "Sign in to see who’s going" : "Sign in to see the guest list"}</button>
           : attendees === undefined ? <p role="status" className="godhuli-muted text-sm">Loading the guest list…</p>
             : attendees.length === 0 ? <p className="godhuli-muted text-sm">No guests to show.</p>
               : <ul className="space-y-2">
@@ -189,10 +202,11 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
                       <span className="godhuli-muted text-xs">Self-reported</span>
                     </>}
                     {user.userId !== person.id && <details className="ml-auto text-sm">
-                      <summary className="godhuli-muted cursor-pointer px-2 py-2">Report</summary>
+                      <summary className="godhuli-muted cursor-pointer px-2 py-2">Safety</summary>
                       <div className="godhuli-actions">
                         <button className={quiet} onClick={() => startReport({ kind: "profile", id: person.id })}>Report profile</button>
                         {person.handle && <button className={quiet} onClick={() => startReport({ kind: "instagram", id: person.id })}>Report wrong handle</button>}
+                        <button className={quiet} onClick={() => setConfirm({ id: person.id, name: person.displayName })}>Block member</button>
                       </div>
                     </details>}
                   </li>
@@ -200,8 +214,8 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
               </ul>}
       </section>}
       {detailTab === "games" && (user ? <GameScorebook post={post} user={user} onOpen={onOpen} />
-        : <button className={button} onClick={onSignIn}>Sign in to see game results</button>)}
-      {detailTab === "comments" && !user && <button className={button} onClick={onSignIn}>Sign in to see comments</button>}
+        : <button className={button} onClick={() => signInAndReturn("games")}>Sign in to see game results</button>)}
+      {detailTab === "comments" && !user && <button className={button} onClick={() => signInAndReturn("comments")}>Sign in to see comments</button>}
       {detailTab === "comments" && user && <section className="space-y-3" aria-label="Comments">
         <h2 className="font-semibold">Comments</h2>
         {isOpen && <form className="flex items-end gap-2" onSubmit={(event) => {
@@ -235,8 +249,6 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
               setOptionsOpen(false); setExtensionError(""); setExtension(localInput(post.endsAt + 30 * 60_000));
             }}>Extend time</button>}
           </>}
-          {isOpen && (going || post.isHost) && post.scheduledTime !== null &&
-            <button onClick={() => { downloadAddaCalendar(post); setOptionsOpen(false); }}>Add to calendar</button>}
           {!post.isHost && preferences && (going || preferences.following) && post.status !== "cancelled" &&
             <button onClick={() => {
               setOptionsOpen(false);
@@ -255,7 +267,8 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
             }}>{going ? "Leave Adda" : "Withdraw request"}</button>}
             {user && !post.isHost && <button onClick={() => { setOptionsOpen(false); startReport({ kind: "adda" }); }}>Report Adda</button>}
             {user && !post.isHost && post.author && <button className="godhuli-action-danger" onClick={() => {
-              setOptionsOpen(false); setConfirm("block");
+              if (post.author) setConfirm({ id: post.author._id, name: post.author.displayName });
+              setOptionsOpen(false);
             }}>Block host</button>}
           </>}
         </div>
@@ -311,16 +324,15 @@ export function PostCard({ post, user, onSignIn, onOpen, onEdit, onRepeat, dista
           }}>End Adda</button>
         </div>
       </GodhuliDialog>}
-      {confirm && <GodhuliDialog title={confirm === "cancel" ? "Cancel this Adda?" : `Block ${post.author?.displayName ?? "this host"}?`} onClose={() => setConfirm(null)}>
-        <p className="godhuli-muted">{confirm === "cancel" ? "We’ll notify guests affected by the cancellation." : "Their Addas will be hidden from you. You can unblock them in Profile."}</p>
+      {confirm && <GodhuliDialog title={confirm === "cancel" ? "Cancel this Adda?" : `Block ${confirm.name}?`} onClose={() => setConfirm(null)}>
+        <p className="godhuli-muted">{confirm === "cancel" ? "We’ll notify guests affected by the cancellation." : "Their Addas and comments will be hidden from you. You can unblock them in Profile."}</p>
         <div className="godhuli-actions godhuli-dialog-actions">
           <button className={quiet} onClick={() => setConfirm(null)}>Go back</button>
           <button className="godhuli-button godhuli-danger" disabled={busy} onClick={() => {
-            const author = post.author;
             if (confirm === "cancel") void run(() => cancel({ id: post._id }), "Adda cancelled.");
-            else if (author) void run(() => block({ id: author._id, blocked: true }), "Host blocked.");
+            else void run(() => block({ id: confirm.id, blocked: true }), "Member blocked.");
             setConfirm(null);
-          }}>{confirm === "cancel" ? "Cancel Adda" : "Block host"}</button>
+          }}>{confirm === "cancel" ? "Cancel Adda" : "Block member"}</button>
         </div>
       </GodhuliDialog>}
       {reporting && <GodhuliDialog title={reportTitle} onClose={() => setReporting(null)}><form className="space-y-3" onSubmit={async (event) => {

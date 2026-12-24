@@ -27,17 +27,17 @@ Godhuli is a local meetup website for Guwahati. **Godhulir Adda** means an eveni
 ## Host an Adda
 
 1. Select **Host an Adda**, then choose an activity, a Guwahati locality, a start time, a public meeting spot, a price per person, and a group size.
-   Your draft stays in the current browser tab, and you can preview what guests see before publishing.
+   Add a name and an optional two-choice poll for approved guests. Your draft stays in the current browser tab, and you can preview what guests see before publishing.
 2. Optionally start from a template or tag the plan **Solo welcome** or **Beginner-friendly**. You can show the exact venue to approved guests.
 3. Open your Adda to approve or decline requests. Edit upcoming plans or cancel them from the Adda page. Guests receive in-app updates.
-4. Select **Host again** on a past plan to reuse its details in a new draft.
+4. Choose **Repeat** in the host form to confirm up to four weekly dates. Each date has its own guest list. The **Saah & Street Photos** starter is under **Admin → Addas**. After the meetup, open **Details → Adda recap** to see the scorebook if available, answer **Would you go again?**, or select **Plan the next one**.
 
 For example, you could post a Saturday chai meetup in Uzan Bazaar at 6:30 pm and ask people to request a spot.
 
 ## Good to know
 
-- **I’m free tonight** lets you share a locality, activity, and evening time window. When enough people express the same interest, Godhuli suggests hosting an Adda and shows the group count without names.
-- Check **Notifications** for join decisions, plan changes, and reminders. Enable relevant local alerts from your profile.
+- **I’m free tonight** lets you pick a locality, activity, and evening time window, or choose **I’m flexible**. When enough people match, a member can host the plan. Once it’s published, the Tonight screen links to it and members who opted in get a one-time alert.
+- Check **Notifications** for join decisions, plan changes, and reminders. Use **Device alerts** to choose which updates, comments, and Tonight notifications can reach your devices. Enable relevant local alerts from your profile.
 - Confirm attendance with **I went** after an Adda you joined. Use **Feedback** to report something broken or suggest an improvement.
 - For a first meetup, choose a public place. Keep home addresses and personal contact details out of public posts and comments.
-- Sign in to report an Adda or block its host. You can unblock hosts through your profile.
+- Sign in to report an Adda. Open **People → Safety** to report or block a member, and open Profile to unblock them.

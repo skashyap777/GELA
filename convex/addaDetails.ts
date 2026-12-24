@@ -1,27 +1,36 @@
-import { ConvexError, v } from "convex/values";
+import { ConvexError, v, type ObjectType } from "convex/values";
 import { activities, day, hour, localities, type AddaView } from "../shared/adda";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { blockedBetween, isAdmin, publicProfile } from "./identity";
 
 export const planFields = {
+  title: v.optional(v.string()), pollOptions: v.optional(v.array(v.string())),
   content: v.string(), location: v.string(), scheduledTime: v.number(), endsAt: v.number(), activity: v.string(),
   meetingSpot: v.string(), privateSpot: v.boolean(), cost: v.number(), maxParticipants: v.number(),
   soloWelcome: v.boolean(), beginnerFriendly: v.boolean(),
 };
 
 export function validatePlan(
-  input: { [K in keyof typeof planFields]: (typeof planFields)[K]["type"] },
+  input: ObjectType<typeof planFields>,
   now: number,
   fixedSchedule?: { scheduledTime: number; endsAt: number },
 ) {
   const content = input.content.trim();
+  const title = input.title?.trim() || undefined;
+  if (input.pollOptions && input.pollOptions.length > 2) throw new ConvexError("A poll can have two choices.");
+  const pollOptions = input.pollOptions?.map((option) => option.trim()).filter(Boolean);
   const meetingSpot = input.meetingSpot.trim();
   if (!content || content.length > 600 || !meetingSpot || meetingSpot.length > 120) {
     throw new ConvexError("Enter a description and a public venue or landmark.");
   }
-  if (input.privateSpot && content.toLowerCase().includes(meetingSpot.toLowerCase())) {
-    throw new ConvexError("Remove the private meeting spot from the public description.");
+  if (title && (title.length > 64 || /[\r\n]/.test(title))) throw new ConvexError("Keep the Adda name to one line of up to 64 characters.");
+  if (pollOptions?.length && (pollOptions.length !== 2 || pollOptions.some((option) => option.length > 36) ||
+      pollOptions[0].toLowerCase() === pollOptions[1].toLowerCase())) {
+    throw new ConvexError("Enter two different poll choices of up to 36 characters each.");
+  }
+  if (input.privateSpot && [title, content, ...(pollOptions ?? [])].some((text) => text?.toLowerCase().includes(meetingSpot.toLowerCase()))) {
+    throw new ConvexError("Remove the private meeting spot from the name, description, and poll.");
   }
   if (!localities.some((value) => value === input.location) || !activities.some((value) => value === input.activity)) {
     throw new ConvexError("Choose a Guwahati locality and an activity.");
@@ -40,7 +49,7 @@ export function validatePlan(
     throw new ConvexError("Pick a future start time within the next 30 days.");
   }
   if (!fixedSchedule) validateEndTime(input.endsAt, input.scheduledTime, now);
-  return { ...input, content, meetingSpot };
+  return { ...input, title, pollOptions: pollOptions?.length ? pollOptions : undefined, content, meetingSpot };
 }
 
 export function validateEndTime(endsAt: number, after: number, now: number) {
@@ -96,7 +105,9 @@ export async function presentPlan(ctx: QueryCtx, post: Doc<"posts">, user: Doc<"
   const profile = publicProfile(author);
   const status = planStatus(post, now);
   return {
-    _id: post._id, author: post.teamPost && profile ? { ...profile, displayName: "Godhuli Team" } : profile, isHost, content: post.content, location: post.location ?? "Guwahati",
+    _id: post._id, author: post.teamPost && profile ? { ...profile, displayName: "Godhuli Team" } : profile, isHost,
+    title: post.title ?? null, pollOptions: going ? post.pollOptions ?? null : null, matchedTonight: !!post.tonightMatchKey,
+    content: post.content, location: post.location ?? "Guwahati",
     scheduledTime: post.scheduledTime ?? null, endsAt: endOf(post), activity: post.activity ?? "Other",
     meetingSpot: !post.privateSpot || isHost || going ? post.meetingSpot ?? null : null,
     privateSpot: post.privateSpot ?? false, cost: post.cost ?? null, maxParticipants: post.maxParticipants ?? null,

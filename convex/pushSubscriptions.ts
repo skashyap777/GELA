@@ -6,9 +6,10 @@ import { internalMutation, internalQuery, mutation, query, type MutationCtx, typ
 import { blockedBetween, needsProfileSetup, requireViewer } from "./identity";
 import { visibleHost } from "./addaDetails";
 import { supportedPushEndpoint, vapidDetails } from "./pushConfig";
-import { availabilityWindow, localDay } from "../shared/adda";
+import { availabilitySlots, availabilityWindow, localDay, matchesTonightSlot } from "../shared/adda";
 
 const maxDevices = 10;
+const defaultPreferences = { updates: true, comments: false, tonight: true };
 
 async function validSession(ctx: QueryCtx | MutationCtx, id: Id<"authSessions">, user: Doc<"users">, now: number) {
   const session = await ctx.db.get(id);
@@ -25,8 +26,17 @@ export const settings = query({ args: { endpoint: v.optional(v.string()) }, hand
   const publicKey = vapidDetails()?.publicKey ?? null;
   const sessionId = await getAuthSessionId(ctx);
   const row = endpoint && supportedPushEndpoint(endpoint) ? await findEndpoint(ctx, endpoint) : null;
-  return { publicKey, enabled: !!sessionId && row?.userId === user._id && row.sessionId === sessionId };
+  return { publicKey, enabled: !!sessionId && row?.userId === user._id && row.sessionId === sessionId,
+    preferences: user.pushPreferences ?? defaultPreferences };
 }});
+
+export const setPreferences = mutation({
+  args: { updates: v.boolean(), comments: v.boolean(), tonight: v.boolean() },
+  handler: async (ctx, preferences) => {
+    const user = await requireViewer(ctx);
+    await ctx.db.patch(user._id, { pushPreferences: preferences });
+  },
+});
 
 export const enable = mutation({
   args: { endpoint: v.string(), p256dh: v.string(), auth: v.string() },
@@ -72,6 +82,9 @@ export const targets = internalQuery({ args: { notificationId: v.id("notificatio
   if (!notice || notice.read || now - notice.timestamp > 15 * 60_000) return null;
   const user = await ctx.db.get(notice.userId);
   if (!user?.passwordAccount || user.suspended || user.deleting || needsProfileSetup(user)) return null;
+  const category = notice.type === "new_comment" ? "comments"
+    : notice.type === "tonight_match" || notice.type === "tonight_plan" ? "tonight" : "updates";
+  if (!(user.pushPreferences ?? defaultPreferences)[category]) return null;
   if (notice.relatedUserId && await blockedBetween(ctx, notice.userId, notice.relatedUserId)) return null;
   const post = notice.relatedPostId ? await ctx.db.get(notice.relatedPostId) : null;
   const canOpenPost = post && await visibleHost(ctx, post, user);
@@ -87,6 +100,14 @@ export const targets = internalQuery({ args: { notificationId: v.id("notificatio
     if (!window || window.end <= now) return null;
     expiresAt = Math.min(expiresAt, window.end);
     destination = "?tonight=1";
+  }
+  if (notice.type === "tonight_plan") {
+    const day = localDay(now);
+    const pick = await ctx.db.query("availability").withIndex("by_user_day", (q) => q.eq("userId", user._id).eq("dayStart", day)).first();
+    if (!pick?.matchAlert || !post || !post.tonightMatchKey || post.signupsClosed || post.scheduledTime === undefined || post.scheduledTime <= now) return null;
+    if (!availabilitySlots.some(({ label }) => matchesTonightSlot(pick.slot, label) &&
+      JSON.stringify([day, pick.locality, pick.activity, label]) === post.tonightMatchKey)) return null;
+    expiresAt = Math.min(expiresAt, post.scheduledTime);
   }
   const rows = await ctx.db.query("pushSubscriptions").withIndex("by_user", (q) => q.eq("userId", user._id)).take(maxDevices);
   const valid = await Promise.all(rows.map((row) => validSession(ctx, row.sessionId, user, now)));

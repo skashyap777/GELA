@@ -24,7 +24,7 @@ export function AddaList({ posts, onOpen, coordinates, grouped = false, personal
           onOpen(post._id);
         }}>
           <div className="godhuli-adda-row-copy">
-            <Title className="godhuli-adda-row-title">{post.activity}</Title>
+            <Title className="godhuli-adda-row-title">{post.title ?? post.activity}</Title>
             <p><MapPin size={14} aria-hidden="true" /><span>{post.location}{distance !== undefined ? ` · ${distance} km` : ""}</span></p>
             <p><CalendarDays size={14} aria-hidden="true" /><span>{formatTime(post.scheduledTime)}</span></p>
             <p className="godhuli-adda-row-meta">{[cost, availability, request].filter(Boolean).join(" · ")}</p>

@@ -81,21 +81,22 @@ export const remindAttendees = internalMutation({
 });
 
 export const sendLocalAlerts = internalMutation({
-  args: { postId: v.id("posts"), paginationOpts: paginationOptsValidator },
-  handler: async (ctx, { postId, paginationOpts }) => {
+  args: { postId: v.id("posts"), paginationOpts: paginationOptsValidator, excludeUserIds: v.optional(v.array(v.id("users"))) },
+  handler: async (ctx, { postId, paginationOpts, excludeUserIds }) => {
     const post = await ctx.db.get(postId);
     if (!post?.location || !post.activity || !await visibleHost(ctx, post, null) || planStatus(post, Date.now()) !== "open") return;
     const { location, activity } = post;
     const result = await ctx.db.query("users").withIndex("by_alerts", (q) =>
       q.eq("alertLocality", location).eq("alertActivity", activity)).paginate(paginationOpts);
+    const excluded = new Set(excludeUserIds);
     for (const user of result.page) {
-      if (user._id !== post.authorId && user.passwordAccount && !needsProfileSetup(user) && !user.suspended && !user.deleting &&
+      if (user._id !== post.authorId && !excluded.has(user._id) && user.passwordAccount && !needsProfileSetup(user) && !user.suspended && !user.deleting &&
           !await blockedBetween(ctx, user._id, post.authorId)) {
         await notify(ctx, user._id, "new_post", "An Adda matches your alerts", `${activity} in ${location}`, postId);
       }
     }
     if (!result.isDone) await ctx.scheduler.runAfter(0, internal.notifications.sendLocalAlerts, {
-      postId, paginationOpts: { numItems: 20, cursor: result.continueCursor },
+      postId, paginationOpts: { numItems: 20, cursor: result.continueCursor }, excludeUserIds,
     });
   },
 });

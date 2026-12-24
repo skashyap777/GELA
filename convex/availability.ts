@@ -3,9 +3,10 @@ import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { needsProfileSetup, requireViewer, viewer } from "./identity";
-import { activities, availabilityWindow, localDay, localities } from "../shared/adda";
+import { blockedBetween, needsProfileSetup, requireViewer, viewer } from "./identity";
+import { activities, availabilitySlots, availabilityWindow, flexibleSlot, localDay, localities, matchesTonightSlot } from "../shared/adda";
 import { scheduleDeviceAlert } from "./pushSubscriptions";
+import { planStatus, visibleHost } from "./addaDetails";
 
 const matchSize = 3;
 
@@ -17,16 +18,58 @@ async function activeMembers(ctx: QueryCtx | MutationCtx, rows: Doc<"availabilit
   });
 }
 
-async function notifyTonightMatch(ctx: MutationCtx, userId: Id<"users">, key: string, now: number) {
-  const alreadySent = await ctx.db.query("notifications").withIndex("by_user_tonight_match", (q) =>
-    q.eq("userId", userId).eq("tonightMatchKey", key)).first();
-  if (alreadySent) return;
-  const id = await ctx.db.insert("notifications", {
-    userId, type: "tonight_match", title: "People are up for your Tonight pick",
-    message: "Open Tonight to see the latest interest.",
-    tonightMatchKey: key, read: false, timestamp: now,
-  });
-  await scheduleDeviceAlert(ctx, userId, id);
+function matchKey(day: number, locality: string, activity: string, slot: string) {
+  return JSON.stringify([day, locality, activity, slot]);
+}
+
+async function localPicks(ctx: QueryCtx | MutationCtx, day: number, locality: string, activity: string) {
+  const rows = await ctx.db.query("availability").withIndex("by_area_activity_slot", (q) =>
+    q.eq("dayStart", day).eq("locality", locality).eq("activity", activity)).take(300);
+  return activeMembers(ctx, rows);
+}
+
+async function matchingPlan(ctx: QueryCtx | MutationCtx, key: string, now: number) {
+  const rows = await ctx.db.query("posts").withIndex("by_tonight_match", (q) => q.eq("tonightMatchKey", key)).order("desc").take(10);
+  for (const row of rows) {
+    if (planStatus(row, now) === "open" && await visibleHost(ctx, row, null)) return row;
+  }
+  return null;
+}
+
+export async function prepareTonightPlan(ctx: MutationCtx, host: Doc<"users">, plan: {
+  location: string; activity: string; scheduledTime: number; endsAt: number;
+}, slot: string, now: number) {
+  const day = localDay(now);
+  const window = availabilityWindow(day, slot);
+  if (!window || plan.scheduledTime < window.start || plan.endsAt > window.end) {
+    throw new ConvexError("Keep this Adda inside the matched Tonight window.");
+  }
+  const key = matchKey(day, plan.location, plan.activity, slot);
+  const rows = await localPicks(ctx, day, plan.location, plan.activity);
+  const matches = rows.filter((row) => matchesTonightSlot(row.slot, slot));
+  if (matches.length < matchSize || !matches.some((row) => row.userId === host._id)) {
+    throw new ConvexError("This Tonight match is no longer active. You can still host a regular Adda.");
+  }
+  if (await matchingPlan(ctx, key, now)) throw new ConvexError("There’s already an Adda for this match. Open Tonight to join it.");
+  return { key, alertKey: matchKey(day, plan.location, plan.activity, "published"), matches };
+}
+
+export async function notifyTonightPlan(ctx: MutationCtx, plan: Awaited<ReturnType<typeof prepareTonightPlan>>,
+  postId: Id<"posts">, hostId: Id<"users">, now: number) {
+  const optedIn: Id<"users">[] = [];
+  for (const pick of plan.matches) {
+    if (!pick.matchAlert || pick.userId === hostId || await blockedBetween(ctx, pick.userId, hostId)) continue;
+    optedIn.push(pick.userId);
+    const previous = await ctx.db.query("notifications").withIndex("by_user_tonight_match", (q) =>
+      q.eq("userId", pick.userId).eq("tonightMatchKey", plan.alertKey)).first();
+    if (previous) continue;
+    const id = await ctx.db.insert("notifications", { userId: pick.userId, type: "tonight_plan",
+      relatedPostId: postId, relatedUserId: hostId, title: "Your Tonight Adda is ready",
+      message: "Someone hosted the plan. Open it to request a spot.",
+      tonightMatchKey: plan.alertKey, read: false, timestamp: now });
+    await scheduleDeviceAlert(ctx, pick.userId, id);
+  }
+  return optedIn;
 }
 
 export const set = mutation({ args: { locality: v.string(), activity: v.string(), slot: v.string(), matchAlert: v.optional(v.boolean()) },
@@ -34,9 +77,10 @@ export const set = mutation({ args: { locality: v.string(), activity: v.string()
     const user = await requireViewer(ctx);
     const now = Date.now();
     const dayStart = localDay(now);
-    const selected = availabilityWindow(dayStart, args.slot);
+    const hasWindow = availabilitySlots.some(({ label }) => matchesTonightSlot(args.slot, label) &&
+      (availabilityWindow(dayStart, label)?.end ?? 0) > now);
     if (!localities.some((item) => item === args.locality) || !activities.some((item) => item === args.activity) ||
-        !selected || selected.end <= now) throw new ConvexError("Choose a locality, activity, and a time window that is still open.");
+        !hasWindow) throw new ConvexError("Choose a locality, activity, and a time window that is still open.");
     const existing = await ctx.db.query("availability").withIndex("by_user_day", (q) =>
       q.eq("userId", user._id).eq("dayStart", dayStart)).first();
     const { locality, activity, slot } = args;
@@ -46,19 +90,6 @@ export const set = mutation({ args: { locality: v.string(), activity: v.string()
     const pick = { locality, activity, slot, matchAlert: matchAlert || undefined };
     if (existing) await ctx.db.patch(existing._id, pick);
     else await ctx.db.insert("availability", { ...pick, userId: user._id, dayStart });
-    if (samePick && !matchAlert) return;
-
-    const rows = await ctx.db.query("availability").withIndex("by_area_activity_slot", (q) =>
-      q.eq("dayStart", dayStart).eq("locality", locality).eq("activity", activity).eq("slot", slot)).take(300);
-    if (rows.length < matchSize) return;
-    const matches = await activeMembers(ctx, rows);
-    if (matches.length < matchSize) return;
-    const key = JSON.stringify([dayStart, locality, activity, slot]);
-    // A new match alerts the group. Later arrivals and opt-ins only need their own alert.
-    const recipients = !samePick && matches.length === matchSize
-      ? matches.filter((row) => row.matchAlert).map((row) => row.userId)
-      : matchAlert ? [user._id] : [];
-    for (const id of recipients) await notifyTonightMatch(ctx, id, key, now);
   },
 });
 
@@ -78,16 +109,24 @@ export const tonight = query({
     const mine = user ? await ctx.db.query("availability").withIndex("by_user_day", (q) =>
       q.eq("userId", user._id).eq("dayStart", dayStart)).first() : null;
     if (!mine) return { mine: null, interest: [] };
-    const rows = await ctx.db.query("availability").withIndex("by_area_activity_slot", (q) =>
-      q.eq("dayStart", dayStart).eq("locality", mine.locality).eq("activity", mine.activity)).take(300);
-    const counts = new Map<string, { locality: string; activity: string; slot: string; count: number }>();
-    const activeRows = rows.filter(({ slot }) => (availabilityWindow(dayStart, slot)?.end ?? 0) > now);
-    for (const { locality, activity, slot } of await activeMembers(ctx, activeRows)) {
-      const count = counts.get(slot)?.count ?? 0;
-      counts.set(slot, { locality, activity, slot, count: count + 1 });
+    const { locality, activity } = mine;
+    const rows = await localPicks(ctx, dayStart, locality, activity);
+    const interest = [];
+    const openSlots = availabilitySlots.filter(({ label }) => (availabilityWindow(dayStart, label)?.end ?? 0) > now);
+    const anyExact = openSlots.some(({ label }) => rows.some((row) => row.slot === label));
+    const flexibleWindow = openSlots.find(({ label }) => (availabilityWindow(dayStart, label)?.end ?? 0) >= now + 30 * 60_000)?.label;
+    for (const { label: slot } of openSlots) {
+      // Flexible picks count toward a window with expressed interest, so they do not create three identical matches.
+      if (mine.slot !== flexibleSlot && mine.slot !== slot) continue;
+      const exact = rows.some((row) => row.slot === slot) || (!anyExact && flexibleWindow === slot);
+      const post = await matchingPlan(ctx, matchKey(dayStart, locality, activity, slot), now);
+      if (post && !await visibleHost(ctx, post, user)) continue;
+      const count = rows.filter((row) => matchesTonightSlot(row.slot, slot)).length;
+      if (post || (exact && count >= matchSize)) interest.push({ locality, activity, slot,
+        count: count >= matchSize ? count : null, postId: post?._id ?? null });
     }
     return { mine: { locality: mine.locality, activity: mine.activity, slot: mine.slot, ...(mine.matchAlert ? { matchAlert: true } : {}) },
-      interest: [...counts.values()].filter(({ count }) => count >= matchSize) };
+      interest };
   },
 });
 

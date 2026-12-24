@@ -19,8 +19,8 @@ type MemberSelection = { id: Id<"users">; access: Id<"adminEvents"> };
 type AddaStatus = "open" | "completed" | "cancelled" | "removed";
 const date = (time: number) => new Date(time).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
-export function AdminPanel({ user, now, onCreateAdda, onViewAdda }: {
-  user: Member; now: number; onCreateAdda: () => void; onViewAdda: (id: string) => void;
+export function AdminPanel({ user, now, onCreateAdda, onStartSeries, onViewAdda }: {
+  user: Member; now: number; onCreateAdda: () => void; onStartSeries: () => void; onViewAdda: (id: string) => void;
 }) {
   const unlock = useMutation(api.admin.unlock);
   const [otp, setOtp] = useState("");
@@ -43,12 +43,12 @@ export function AdminPanel({ user, now, onCreateAdda, onViewAdda }: {
   );
   return <>
     {!user.adminMfaConfigured && <p className={`${panel} text-sm`}>Configure the admin authenticator on this deployment to protect panel access and enable permanent removal.</p>}
-    <AdminWorkspace now={now} onCreateAdda={onCreateAdda} onViewAdda={onViewAdda} />
+    <AdminWorkspace now={now} onCreateAdda={onCreateAdda} onStartSeries={onStartSeries} onViewAdda={onViewAdda} />
   </>;
 }
 
-function AdminWorkspace({ now, onCreateAdda, onViewAdda }: {
-  now: number; onCreateAdda: () => void; onViewAdda: (id: string) => void;
+function AdminWorkspace({ now, onCreateAdda, onStartSeries, onViewAdda }: {
+  now: number; onCreateAdda: () => void; onStartSeries: () => void; onViewAdda: (id: string) => void;
 }) {
   const [tab, setTab] = useState<Tab>("Members");
   const [memberSearch, setMemberSearch] = useState("");
@@ -64,6 +64,7 @@ function AdminWorkspace({ now, onCreateAdda, onViewAdda }: {
   const memberDetail = useQuery(api.admin.member, member && !target && !adda ? member : "skip");
   const addaDetail = useQuery(api.admin.adda, adda && !target ? { id: adda } : "skip");
   const openMember = useMutation(api.admin.openMember);
+  const firstWeek = useQuery(api.gathering.firstWeekAttendance, tab === "Members" ? {} : "skip");
   useEffect(() => {
     if (tab === "Addas" && status && addas.status === "CanLoadMore" && !addas.results.length) addas.loadMore(20);
   }, [addas, tab, status]);
@@ -81,6 +82,11 @@ function AdminWorkspace({ now, onCreateAdda, onViewAdda }: {
       </div>
 
       {tab === "Members" && <>
+        {firstWeek && <section className="godhuli-gathering-card" aria-labelledby="first-week-attendance">
+          <h2 id="first-week-attendance">First-week attendance</h2>
+          <p><strong>{firstWeek.attended} of {firstWeek.members}</strong> new members confirmed an Adda within seven days.</p>
+          <p className="godhuli-muted text-sm">Signups from 35 to 7 days ago.{firstWeek.limited && " Showing the first 500 accounts in this period."}</p>
+        </section>}
         <div className="godhuli-staff-section">
           <div>
             <label className="block">Find a member by display name
@@ -111,6 +117,11 @@ function AdminWorkspace({ now, onCreateAdda, onViewAdda }: {
           <h2 className="godhuli-staff-heading">Manage Addas</h2>
           <button className={primary} onClick={onCreateAdda}><Plus size={16} aria-hidden="true" />Publish as Godhuli Team</button>
         </div>
+        <section className="godhuli-gathering-card" aria-label="Weekly starter">
+          <h2>Saah &amp; Street Photos</h2>
+          <p className="godhuli-muted text-sm">A three-Saturday starter in Uzan Bazaar at 5 pm IST. Confirm the meeting spot before publishing.</p>
+          <div className="godhuli-actions"><button className={quiet} type="button" onClick={onStartSeries}>Open weekly draft</button></div>
+        </section>
         <div className="grid items-end gap-2 sm:grid-cols-[1fr_auto]">
           <label className="min-w-0">Find an Adda by description
             <input className={field} type="search" maxLength={120} value={addaSearch} onChange={(event) => setAddaSearch(event.target.value)} />
@@ -126,7 +137,7 @@ function AdminWorkspace({ now, onCreateAdda, onViewAdda }: {
           {addas.results.map((post) => <li key={post.id}>
             <button type="button" className="godhuli-staff-row" onClick={() => showAdda(post.id)}>
               <span className="min-w-0">
-                <span className="block break-words font-semibold">{post.activity ?? "Adda"} · {post.location ?? "Guwahati"}</span>
+                <span className="block break-words font-semibold">{post.title ?? `${post.activity ?? "Adda"} · ${post.location ?? "Guwahati"}`}</span>
                 <span className="block truncate text-sm godhuli-muted">{post.content || "No description"}</span>
                 <span className="godhuli-staff-state">{post.deleting ? "Deleting" : post.status === "removed" ? "Hidden" : post.status}</span>
               </span>
